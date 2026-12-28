@@ -2,6 +2,9 @@
 # the image is embedded in the ISO, and later updates come from the registry.
 bootc --source-imgref=containers-storage:@PAYLOAD@ --target-imgref=ghcr.io/joserenatovicente/bazzite-image:latest
 
+# Without this, Anaconda opens the SSH port in the image's closed firewall zone
+firewall --use-system-defaults
+
 # LUKS is mandatory. No passphrase is stored here: Anaconda asks for it. There is
 # deliberately no clearpart, so existing data is only erased if the user says so.
 autopart --type=btrfs --encrypted --luks-version=luks2

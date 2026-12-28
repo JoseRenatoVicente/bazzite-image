@@ -93,6 +93,9 @@ class InstallerEncryptionTest(unittest.TestCase):
         self.assertNotIn("--passphrase", self.kickstart)
         self.assertFalse(any(line.startswith("clearpart") for line in lines))
 
+    def test_installer_keeps_the_firewall_of_the_image(self):
+        self.assertIn("firewall --use-system-defaults", self.kickstart.splitlines())
+
     def run_check(self, mounts, swaps="/dev/zram0"):
         # Mocked devices are encrypted when their name contains "luks".
         with tempfile.TemporaryDirectory() as temp:
