@@ -124,7 +124,8 @@ deste computador. Quem copiar ou retirar o disco não consegue abri-lo só com a
 
 - O comando mostra uma **chave de recuperação**. Guarde-a fora do computador: sem ela, um
   TPM apagado, uma placa-mãe trocada ou uma senha esquecida significam **perder os dados**.
-- Depois de até cinco senhas erradas, o boot pede a chave de recuperação.
+- Depois de até cinco senhas erradas, o boot pede a chave de recuperação. O TPM pode então
+  recusar até a senha certa por um tempo.
 - Atualizar a BIOS ou mudar o Secure Boot não exige a chave, a menos que o TPM seja apagado.
 - `ujust disk-lock disable` volta à senha comum. Use-o antes de trocar a placa-mãe ou mover
   o disco. Ele aceita a senha ou a chave de recuperação.

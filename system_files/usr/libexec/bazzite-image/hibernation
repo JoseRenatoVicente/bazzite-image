@@ -79,7 +79,10 @@ enable() {
 ((UID == 0)) || die "execute como root."
 case "${1:-}" in
 enable) enable ;;
-disable) remove ;;
+disable)
+    [[ -e "$DIR" ]] || die "a hibernação não foi configurada por este comando."
+    remove
+    ;;
 status)
     can_hibernate
     swapon --show
