@@ -40,8 +40,9 @@ As mudanças são aplicadas na imagem; o build não reconfigura o host.
 - O build instala microcódigo, firmwares Intel/SOF, VA-API
   (`libva-intel-media-driver`/iHD), oneVPL, OpenCL/Level Zero para a GPU
   (`intel-compute-runtime`) e o runtime Level Zero da NPU (`intel-npu-driver`).
-- Kernel, initramfs, argumentos de boot e módulos são os da base Bazzite, sem
-  alterações. O kernel escolhe `i915` para a GPU e carrega `intel_vpu` para a NPU.
+- Kernel e initramfs são os da base Bazzite, sem alterações. A imagem só acrescenta
+  argumentos de boot e bloqueios de módulos de [segurança](#segurança). O kernel escolhe
+  `i915` para a GPU e carrega `intel_vpu` para a NPU.
 - A webcam detectada no host é **USB/UVC**, não MIPI/IPU6, e não precisa do stack
   `ipu6epmtl`. O Bazzite já fornece `v4l2loopback`, Bluetooth, SMART, ZSA e zram.
 - O leitor de impressão digital (Broadcom `0a5c:5865`) **não funciona**: o libfprint
@@ -83,6 +84,43 @@ ls -l /dev/accel/      # dispositivo da NPU; inferência depende da aplicação
 
 Serviços pessoais (WireGuard, backups, compartilhamentos, WWAN/FoxFlss), segredos,
 layout Btrfs/LUKS e identificadores da instalação NixOS não são importados.
+
+## Segurança
+
+Configurações inspiradas no [secureblue](https://secureblue.dev/features), limitadas ao
+que tem pouco risco para este uso. O USBGuard não faz parte da imagem.
+
+| Proteção | O que muda no uso | Como desfazer |
+| --- | --- | --- |
+| Firewall sem nenhuma porta aberta | KDE Connect, compartilhamentos e servidores locais não recebem conexões da rede | `sudo firewall-cmd --permanent --zone=closed --add-service=kdeconnect && sudo firewall-cmd --reload` |
+| Ajustes de kernel (sysctl) e ptrace restrito | Anexar um depurador a um processo já aberto exige root | Arquivo em `/etc/sysctl.d/` com `kernel.yama.ptrace_scope = 0` |
+| Argumentos de boot que limpam a memória | Pequeno custo de desempenho | `sudo rpm-ostree kargs --delete=init_on_free=1` |
+| Protocolos, FireWire e sistemas de arquivos raros bloqueados | SCTP, FireWire, HFS e outros não carregam | Cópia editada de `90-bazzite-image-unused.conf` em `/etc/modprobe.d/` |
+| DNS criptografado pelo Quad9 | O Quad9 recebe as consultas DNS, exceto os domínios próprios de uma VPN | Veja [DNS](#dns) |
+| Hora autenticada (NTS) do NTP.br e da Cloudflare | Redes que bloqueiam NTS não sincronizam a hora | Edite `/etc/chrony.conf` |
+| MAC aleatório por rede, estável em cada uma | Redes com lista de MACs ou IP reservado precisam do novo endereço | `nmcli connection modify NOME 802-11-wireless.cloned-mac-address permanent` (cabo: `802-3-ethernet`) |
+| Coredumps desativados | Travamentos não geram arquivo de depuração | Arquivo em `/etc/sysctl.d/` com `kernel.core_pattern` |
+| Conta bloqueada por 24 h após 50 senhas erradas | Reiniciar zera a contagem | `/etc/security/faillock.conf` |
+| Impressão (cups), localização (geoclue) e passim desativados | Não imprime nem detecta a localização | `sudo systemctl unmask cups.service cups.socket cups.path && sudo systemctl enable --now cups.socket` |
+| Downloads de temas e extensões do KDE bloqueados | O botão "Obter novos" some | Remova `ghns=false` de `/etc/xdg/kdeglobals` |
+| Miniaturas desativadas | Arquivos mostram só o ícone | Marque os tipos em Dolphin > Configurar > Pré-visualizações |
+
+Em um sistema já instalado, arquivos de `/etc` que você editou antes não são
+substituídos. Compare com `sudo ostree admin config-diff`.
+
+### DNS
+
+Redes com tela de login (hotéis, aeroportos) podem bloquear o DNS criptografado. Para
+usar o DNS da rede, desative a configuração:
+
+```bash
+sudo mkdir -p /etc/systemd/resolved.conf.d
+sudo ln -s /dev/null /etc/systemd/resolved.conf.d/40-bazzite-image-dns.conf
+sudo systemctl restart systemd-resolved
+```
+
+Para reativar, apague o link e reinicie o serviço. Contêineres do Podman consultam o
+DNS diretamente, sem criptografia.
 
 ## Como o build funciona
 

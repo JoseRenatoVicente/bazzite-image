@@ -2,7 +2,9 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+import tomllib
 import unittest
+from xml.etree import ElementTree
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -34,6 +36,25 @@ class ImageConfigTest(unittest.TestCase):
     def test_shipped_public_key_matches_the_signing_key(self):
         shipped = ROOT / "system_files/etc/pki/containers/bazzite-image.pub"
         self.assertEqual(shipped.read_bytes(), (ROOT / "cosign.pub").read_bytes())
+
+    def test_firewall_zone_opens_nothing(self):
+        path = ROOT / "system_files/usr/lib/firewalld/zones/closed.xml"
+        zone = ElementTree.parse(path).getroot()
+        self.assertLessEqual({child.tag for child in zone}, {"short", "description"})
+        self.assertNotIn("target", zone.attrib)
+
+    def test_time_sources_are_all_authenticated(self):
+        lines = (ROOT / "system_files/etc/chrony.conf").read_text().splitlines()
+        sources = [l for l in lines if l.startswith(("server ", "pool ", "sourcedir"))]
+        self.assertTrue(sources)
+        for source in sources:
+            self.assertIn("nts", source.split())
+
+    def test_kernel_arguments_are_valid(self):
+        for path in (ROOT / "system_files/usr/lib/bootc/kargs.d").glob("*.toml"):
+            config = tomllib.loads(path.read_text())
+            self.assertLessEqual(set(config), {"kargs", "match-architectures"})
+            self.assertTrue(all(" " not in karg for karg in config["kargs"]))
 
 
 class InstallerEncryptionTest(unittest.TestCase):

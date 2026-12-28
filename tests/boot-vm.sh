@@ -56,6 +56,34 @@ check systemctl is-active systemd-modules-load.service
 check grep -x resume <(lsinitrd --mod "/usr/lib/modules/$(uname -r)/initramfs.img")
 # The rpmdb must be readable on the read-only deployment without root
 check runuser -u nobody -- rpm -q bash
+# Hardening: check what is in effect, since the base may ship its own settings
+is() { [[ "$("${@:2}")" == "$1" ]] || { echo "got: $("${@:2}")" >&2; return 1; }; }
+check is closed firewall-cmd --get-default-zone
+check is "" firewall-cmd --zone=closed --list-ports
+check is "" firewall-cmd --zone=closed --list-services
+check is closed firewall-cmd --get-zone-of-interface="$(ip -o route show default | awk '{print $5; exit}')"
+while IFS='=' read -r key value; do
+    key=${key// /}
+    [[ -n "$key" && "$key" != \#* && "$key" != *'*'* ]] || continue
+    check is "${value# }" sysctl -n "$key"
+done </usr/lib/sysctl.d/90-bazzite-image-hardening.conf
+for karg in init_on_alloc=1 init_on_free=1 slab_nomerge vsyscall=none iommu.strict=1; do
+    check grep -w -- "$karg" /proc/cmdline
+done
+for unit in cups.service cups.socket cups.path geoclue.service passim.service; do
+    check is masked systemctl show -P LoadState "$unit"
+done
+check grep pam_faillock /etc/pam.d/password-auth
+check grep -E 'dns.quad9.net' <(resolvectl dns)
+check grep -E '[+]DNSOverTLS' <(resolvectl dnsovertls; resolvectl status)
+check systemctl is-active chronyd.service
+check grep -F ntp.br <(chronyc -N sources)
+check grep -E 'cloned-mac-address=stable' <(NetworkManager --print-config)
+# For information only: these depend on the network of the build machine
+echo "DNS over TLS lookup:"
+timeout 20 resolvectl query quad9.net
+echo "NTS sources:"
+chronyc -N authdata
 echo "boot-test result: $result"
 systemctl poweroff --no-block
 CHECK

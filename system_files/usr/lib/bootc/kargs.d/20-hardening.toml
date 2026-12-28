@@ -1,0 +1,13 @@
+# Clear memory when it is allocated and freed, make the kernel heap and stack
+# layout harder to predict, drop the legacy vsyscall page, and flush the IOMMU
+# as soon as a device mapping is removed.
+match-architectures = ["x86_64"]
+kargs = [
+    "init_on_alloc=1",
+    "init_on_free=1",
+    "slab_nomerge",
+    "page_alloc.shuffle=1",
+    "randomize_kstack_offset=on",
+    "vsyscall=none",
+    "iommu.strict=1",
+]
