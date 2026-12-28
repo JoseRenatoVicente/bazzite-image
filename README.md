@@ -48,21 +48,23 @@ As mudanças são aplicadas na imagem; o build não reconfigura o host.
 - O leitor de impressão digital (Broadcom `0a5c:5865`) **não funciona**: o libfprint
   não tem suporte a ele. A imagem não inclui drivers não oficiais.
 
-### Hibernação: configuração local necessária
+### Hibernação
 
-A imagem fornece `HibernateMode=shutdown` e `HibernateDelaySec=30min`, mas
-**não muda automaticamente a ação da tampa**. No host
-inspecionado, o destino de resume ainda não estava configurado. Primeiro configure
-swap persistente e retomada seguindo o [guia de swap do Bazzite](https://docs.bazzite.gg/Advanced/swapfile/),
-verifique as restrições de Secure Boot/lockdown e teste a hibernação manualmente.
-Zram sozinho não armazena uma imagem de hibernação.
+Vem desativada, porque precisa de um arquivo de swap do tamanho da RAM no seu disco:
 
-Não copie `mainLuks`, `/dev/nvme0n1p2`, `resume_offset=533760` ou UUIDs da referência.
-Para swapfile Btrfs, o offset deve ser calculado **nesta instalação** com
-`btrfs inspect-internal map-swapfile -r CAMINHO_DO_SWAPFILE` e recalculado se o
-arquivo for recriado ou movido. Nenhum disco/swap é criado ou alterado pelo build.
+```bash
+ujust hibernation enable
+systemctl hibernate        # salve seu trabalho antes do primeiro teste
+```
 
-Após validar a retomada, a política de tampa da referência pode ser instalada:
+**Só funciona com o Secure Boot desligado.** Com ele ligado, o kernel bloqueia a
+hibernação, porque não consegue verificar se a imagem salva no disco foi alterada.
+Não há contorno seguro; o comando avisa e não altera nada. A memória é gravada no
+disco, então o comando também recusa um disco sem criptografia.
+
+`ujust hibernation disable` apaga o arquivo e desfaz a configuração. A imagem **não muda
+a ação da tampa**. Depois de testar a retomada, você pode suspender e hibernar após 30
+minutos ao fechá-la:
 
 ```bash
 sudo install -Dm644 /usr/share/bazzite-image/hibernate/logind.conf \
@@ -108,6 +110,43 @@ que tem pouco risco para este uso. O USBGuard não faz parte da imagem.
 Em um sistema já instalado, arquivos de `/etc` que você editou antes não são
 substituídos. Compare com `sudo ostree admin config-diff`.
 
+### Disco preso ao TPM
+
+Opcional, para sistemas instalados com LUKS2:
+
+```bash
+ujust disk-lock enable
+```
+
+Você continua digitando a mesma senha ao ligar, mas ela só funciona junto com o chip TPM
+deste computador. Quem copiar ou retirar o disco não consegue abri-lo só com a senha.
+
+- O comando mostra uma **chave de recuperação**. Guarde-a fora do computador: sem ela, um
+  TPM apagado, uma placa-mãe trocada ou uma senha esquecida significam **perder os dados**.
+- Depois de até cinco senhas erradas, o boot pede a chave de recuperação.
+- Atualizar a BIOS ou mudar o Secure Boot não exige a chave, a menos que o TPM seja apagado.
+- `ujust disk-lock disable` volta à senha comum. Use-o antes de trocar a placa-mãe ou mover
+  o disco. Ele aceita a senha ou a chave de recuperação.
+
+Prefira este comando ao `setup-luks-tpm-unlock` do Bazzite, que mantém a senha antiga
+válida em qualquer computador e não cria uma chave de recuperação.
+
+### SSH
+
+Conexões que caem são encerradas em cerca de 45 segundos, em vez de travar o terminal. O
+que estiver em `~/.ssh/config` tem prioridade.
+
+`ujust ssh-tpm-key enable` cria uma chave SSH guardada no TPM, que não pode ser copiada para
+outro computador, e mostra a parte pública para você cadastrar. Programas abertos na sua
+sessão ainda podem usá-la.
+
+- O `ssh-tpm-agent` vem do Homebrew, porque o Fedora ainda não o oferece. Atualize-o com
+  `brew upgrade`.
+- O comando dá ao usuário conectado acesso ao TPM. Um programa malicioso na sua sessão
+  poderia apagar o chip: isso não revela a senha do disco, mas faria o `disk-lock` pedir a
+  chave de recuperação e inutilizaria a chave SSH.
+- `ujust ssh-tpm-key disable` remove esse acesso.
+
 ### DNS
 
 Redes com tela de login (hotéis, aeroportos) podem bloquear o DNS criptografado. Para
@@ -131,7 +170,8 @@ DNS diretamente, sem criptografia.
 - `system_files/` é copiado para a raiz da imagem.
 
 Antes de publicar, o [workflow](./.github/workflows/build.yml) roda `shellcheck` e os
-testes unitários, confere a política de assinatura e inicia a imagem em uma VM. Se
+testes unitários, confere a política de assinatura, inicia a imagem em uma VM e testa
+`disk-lock` e `hibernation` em outra, com disco criptografado e TPM emulado. Se
 qualquer etapa falhar, `latest` continua na última versão boa. Cada build recebe tags
 com a data e o commit, por exemplo `latest-20261015-231563e`.
 
@@ -154,6 +194,7 @@ Requer `just`, `podman` e `jq`. Os valores padrão ficam em `image-template.env`
 | `just lint`, `just format`, `just check` | Verifica e formata os scripts |
 | `python3 -m unittest discover -s tests -v` | Testes unitários, sem tocar no hardware |
 | `tests/boot-vm.sh localhost/bazzite-image:latest` | Teste de boot (requer KVM, QEMU, OVMF e root) |
+| `tests/features-vm.sh localhost/bazzite-image:latest` | Teste de `disk-lock` e `hibernation` (requer também `swtpm`) |
 
 ## Gerar a ISO
 

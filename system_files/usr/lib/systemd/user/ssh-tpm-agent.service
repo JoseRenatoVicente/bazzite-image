@@ -1,0 +1,8 @@
+[Unit]
+Description=SSH agent for keys stored in the TPM
+Requires=ssh-tpm-agent.socket
+
+[Service]
+# Keys of the regular agent, if there is one, stay available through this one
+ExecStart=/bin/sh -c 'exec /home/linuxbrew/.linuxbrew/bin/ssh-tpm-agent $${SSH_AUTH_SOCK:+-A "$$SSH_AUTH_SOCK"}'
+SuccessExitStatus=2

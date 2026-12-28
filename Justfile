@@ -473,7 +473,7 @@ lint:
         exit 1
     fi
     # Run shellcheck on all Bash scripts
-    find . -iname "*.sh" -type f -exec shellcheck {} +
+    find . \( -iname "*.sh" -o -path "*/libexec/*" \) -type f -exec shellcheck {} +
 
 # Runs shfmt on all Bash scripts
 format:
@@ -485,4 +485,4 @@ format:
         exit 1
     fi
     # Run shfmt on all Bash scripts
-    find . -iname "*.sh" -type f -exec shfmt --write "{}" ';'
+    find . \( -iname "*.sh" -o -path "*/libexec/*" \) -type f -exec shfmt --write "{}" ';'

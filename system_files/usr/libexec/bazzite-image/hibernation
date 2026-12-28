@@ -1,0 +1,76 @@
+#!/bin/bash
+# Create or remove the swap file that hibernation needs. systemd records where
+# the image is in an EFI variable, so no kernel argument is required to resume.
+set -euo pipefail
+
+DIR=/var/swap
+FILE=$DIR/swapfile
+FSTAB="$FILE none swap defaults,nofail,pri=0 0 0"
+
+die() {
+    echo "ERRO: $*" >&2
+    exit 1
+}
+
+can_hibernate() {
+    busctl call org.freedesktop.login1 /org/freedesktop/login1 \
+        org.freedesktop.login1.Manager CanHibernate
+}
+
+label() {
+    semanage fcontext -a -t "$1" "$2" 2>/dev/null || semanage fcontext -m -t "$1" "$2"
+    restorecon "$2"
+}
+
+remove() {
+    swapoff "$FILE" 2>/dev/null || true
+    sed -i "\|^$FILE |d" /etc/fstab
+    systemctl daemon-reload
+    if btrfs subvolume show "$DIR" >/dev/null 2>&1; then
+        rm -f "$FILE"
+        btrfs subvolume delete "$DIR"
+    fi
+    semanage fcontext -d "$FILE" 2>/dev/null || true
+    semanage fcontext -d "$DIR" 2>/dev/null || true
+}
+
+enable() {
+    local source memory free
+    # The kernel hides "disk" when lockdown forbids hibernation
+    grep -qw disk /sys/power/state ||
+        die "o kernel não permite hibernar. Com o Secure Boot ligado, isso é bloqueado; veja o README."
+    [[ ! -e "$DIR" ]] || die "$DIR já existe. Rode 'disable' antes."
+    [[ "$(findmnt -no FSTYPE -T /var)" == btrfs ]] || die "/var não usa Btrfs."
+    source=$(findmnt -nvo SOURCE -T /var)
+    # The image is a copy of the memory, with keys and open documents
+    lsblk -nsro TYPE "$source" | grep -x crypt >/dev/null || die "o disco não é criptografado."
+    memory=$(awk '$1 == "MemTotal:" { print $2 }' /proc/meminfo)
+    free=$(df --output=avail -k /var | tail -n 1)
+    ((free > memory + 10 * 1024 * 1024)) ||
+        die "espaço insuficiente: é preciso ter o tamanho da RAM e mais 10 GB livres."
+
+    trap remove EXIT
+    btrfs subvolume create "$DIR"
+    chmod 700 "$DIR"
+    label var_t "$DIR"
+    btrfs filesystem mkswapfile --size "${memory}k" "$FILE"
+    label swapfile_t "$FILE"
+    # Lower priority than zram, which stays in use for normal swapping
+    swapon -p 0 "$FILE"
+    echo "$FSTAB" >>/etc/fstab
+    systemctl daemon-reload
+    can_hibernate | grep -E "yes|challenge" >/dev/null || die "o systemd não aceitou hibernar."
+    trap - EXIT
+    echo "Pronto. Salve seu trabalho e teste com: systemctl hibernate"
+}
+
+((UID == 0)) || die "execute como root."
+case "${1:-}" in
+enable) enable ;;
+disable) remove ;;
+status)
+    can_hibernate
+    swapon --show
+    ;;
+*) die "uso: hibernation enable|disable|status" ;;
+esac

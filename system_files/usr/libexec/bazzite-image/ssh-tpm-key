@@ -1,0 +1,43 @@
+#!/bin/bash
+# Create an SSH key that only works on this computer, because it lives in the TPM.
+# ssh-tpm-agent is not packaged in Fedora yet, so it comes from Homebrew.
+set -euo pipefail
+
+RULE=/etc/udev/rules.d/71-bazzite-image-tpm-uaccess.rules
+KEY=$HOME/.ssh/id_ecdsa
+BIN=/home/linuxbrew/.linuxbrew/bin
+
+((UID != 0)) || { echo "ERRO: execute como seu usuário, sem sudo." >&2; exit 1; }
+[[ -c /dev/tpmrm0 ]] || { echo "ERRO: nenhum TPM 2.0 encontrado." >&2; exit 1; }
+
+case "${1:-}" in
+enable)
+    [[ -x $BIN/ssh-tpm-agent ]] || "$BIN/brew" install ssh-tpm-agent
+    # Let the user logged in at this computer use the TPM
+    echo 'SUBSYSTEM=="tpmrm", KERNEL=="tpmrm[0-9]*", TAG+="uaccess"' |
+        sudo tee "$RULE" >/dev/null
+    sudo udevadm control --reload
+    sudo udevadm trigger --settle --subsystem-match=tpmrm
+    if [[ ! -e $KEY.tpm ]]; then
+        [[ ! -e $KEY && ! -e $KEY.pub ]] ||
+            { echo "ERRO: $KEY já existe e não está no TPM." >&2; exit 1; }
+        install -d -m 700 "$HOME/.ssh"
+        # Without a terminal it does not ask for a PIN
+        "$BIN/ssh-tpm-keygen" -f "$KEY" -C "$USER@$(uname -n)" </dev/null
+    fi
+    systemctl --user enable --now ssh-tpm-agent.socket
+    echo "Pronto. Cadastre esta chave pública no GitHub ou no servidor:"
+    cat "$KEY.pub"
+    ;;
+disable)
+    systemctl --user disable --now ssh-tpm-agent.socket ssh-tpm-agent.service
+    sudo rm -f "$RULE"
+    sudo udevadm control --reload
+    sudo udevadm trigger --settle --subsystem-match=tpmrm
+    echo "Desativado. A chave continua em $KEY.tpm."
+    ;;
+*)
+    echo "ERRO: uso: ssh-tpm-key enable|disable" >&2
+    exit 1
+    ;;
+esac

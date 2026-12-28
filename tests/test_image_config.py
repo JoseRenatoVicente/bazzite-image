@@ -57,6 +57,20 @@ class ImageConfigTest(unittest.TestCase):
             self.assertTrue(all(" " not in karg for karg in config["kargs"]))
 
 
+class LocalToolsTest(unittest.TestCase):
+    def test_recipes_call_executable_scripts(self):
+        recipes = (ROOT / "system_files/usr/share/ublue-os/just/60-custom.just").read_text()
+        for name in ("disk-lock", "hibernation", "ssh-tpm-key"):
+            path = f"usr/libexec/bazzite-image/{name}"
+            self.assertIn(f"/{path} ", recipes)
+            self.assertTrue(os.access(ROOT / "system_files" / path, os.X_OK))
+
+    def test_ssh_defaults_do_not_depend_on_the_environment(self):
+        # ssh refuses to run when the configuration uses an unset variable
+        path = ROOT / "system_files/etc/ssh/ssh_config.d/20-bazzite-image.conf"
+        self.assertNotIn("${", path.read_text())
+
+
 class InstallerEncryptionTest(unittest.TestCase):
     def setUp(self):
         self.kickstart = (ROOT / "installer/interactive-defaults.ks").read_text()
