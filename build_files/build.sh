@@ -5,6 +5,26 @@ set -euox pipefail
 # Copy the contents of system_files/ of the git repo to /
 cp -avf "/ctx/system_files"/. /
 
+# Require our own signature when this image is pulled or updated. Merge into the
+# base policy so that the Universal Blue entries are preserved.
+python3 - <<'PY'
+import json
+from pathlib import Path
+
+path = Path("/etc/containers/policy.json")
+policy = json.loads(path.read_text())
+policy.setdefault("transports", {}).setdefault("docker", {})[
+    "ghcr.io/joserenatovicente/bazzite-image"
+] = [
+    {
+        "type": "sigstoreSigned",
+        "keyPath": "/etc/pki/containers/bazzite-image.pub",
+        "signedIdentity": {"type": "matchRepository"},
+    }
+]
+path.write_text(json.dumps(policy, indent=4) + "\n")
+PY
+
 ### Remove packages we don't use (reduces the size of the deployed system)
 
 # Patterns are expanded against the installed set, so a package that the base
@@ -13,7 +33,6 @@ REMOVE_PATTERNS=(
     # AMD ROCm / compute stack (Intel-only hardware)
     'rocm-*'
     amdsmi
-    hipcc
     # NVIDIA firmware (no NVIDIA GPU)
     nvidia-gpu-firmware
     # MariaDB server and KDE PIM database backend
@@ -33,8 +52,6 @@ REMOVE_PATTERNS=(
     steamdeck-dsp
     steamdeck-kde-presets
     # Bazzite handheld/Steam QoL tools
-    bpftune-gaming
-    gmodpatchtool
     cardwire-gui
     cardwire
     # Steam and the gaming-session stack (Terra gamescope build). Removing
@@ -102,28 +119,21 @@ REMOVE_PATTERNS=(
     # Steam Deck hardware support, unused 3D/Qt leftovers, misc tools
     jupiter-hw-support-btrfs
     embree
-    python3-pyside6
     sos
     words
     pinfo
     lrzsz
     # Wallpapers
     plasma-workspace-wallpapers
-    # Fcitx input-method stack (the desktop keyboard layout is configured by KDE)
-    'fcitx5*'
-    kcm-fcitx5
+    # Asian input-method libraries
     libchewing
     libhangul
-    libime
-    libime-data
     m17n-db
-    m17n-db-devel
     m17n-lib
     # sched-ext schedulers (Bazzite gaming CPU schedulers, unused)
     scx-scheds
     scx-tools
-    # KDE WebEngine stack (~300 MB): python3-pyside6 and fcitx5-chinese-addons,
-    # removed above, were the other requirers. signon-plugin-oauth2 stays:
+    # KDE WebEngine stack (~300 MB). signon-plugin-oauth2 stays:
     # plasma-desktop requires it directly. qt6-qtpositioning/qt6-qtwebsockets
     # also stay (plasma-workspace-libs / qcoro).
     qt6-qtwebengine
@@ -160,7 +170,6 @@ REMOVE_PATTERNS=(
     tailscale
     podman-tui
     guestfs-tools
-    makemkv
     glow
     gdb
     gdb-headless
@@ -172,10 +181,8 @@ REMOVE_PATTERNS=(
     # runtime. llvm-libs stays for Mesa.
     bcc
     bpftrace
-    clang21-libs
-    llvm21-libs
     # Keep the Intel OpenCL runtime and its compiler dependencies: the Core
-    # Ultra GPU compute stack is enforced by intel-ultra.sh below.
+    # Ultra GPU compute stack is enforced by INTEL_PACKAGES below.
     # Legacy Intel Media SDK (VAAPI and intel-vpl-gpu-rt stay for Meteor Lake)
     intel-mediasdk
     # Kernel headers (gcc stays: perl -> perl-ExtUtils-CBuilder requires it)
@@ -243,7 +250,6 @@ REMOVE_PATTERNS=(
     openbios
     gnome-desktop3
     plasma-oxygen-qt6
-    plasma-oxygen-qt5
     lato-fonts
     adwaita-mono-fonts
     nerd-fonts
@@ -257,11 +263,6 @@ REMOVE_PATTERNS=(
 
 # Matched by the patterns above but must stay
 KEEP_PACKAGES=(
-    # Backup/sync tools are explicitly required
-    rclone
-    restic
-    # Unowned Bazzite power-profile scripts call the Qt 4 qdbus command
-    qt
     qemu-system-x86
     qemu-system-x86-core
     edk2-ovmf
@@ -279,28 +280,19 @@ dnf5 install -y glibc-langpack-en glibc-langpack-pt
 
 to_remove=()
 for pattern in "${REMOVE_PATTERNS[@]}"; do
-    if ! rpm -qa --qf '%{NAME}\n' "$pattern" 2>/dev/null | grep -c . > /dev/null; then
-        # grep -c (not -q!) so grep drains the whole rpm output stream: the
-        # early exit of "grep -q" SIGPIPEs rpm and, under "pipefail", makes
-        # every pattern with several matches warn spuriously even when the
-        # NEVRA loop below matches just fine.
+    # Full NEVRA: multilib packages exist in two arches under the same NAME, and
+    # rpm -e (used for the fail-closed test below) refuses ambiguous names.
+    mapfile -t matches < <(rpm -qa --qf '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}\n' "$pattern")
+    if [ "${#matches[@]}" -eq 0 ]; then
         echo "WARNING: no installed package matches '$pattern', skipping"
         continue
     fi
-    # Emit full NEVRA: multilib packages exist in two arches under the same
-    # NAME, and rpm -e (used for the fail-closed test below) refuses ambiguous
-    # name-only specs.
-    while IFS= read -r nevra; do
-        [[ -z "$nevra" ]] && continue
-        keep=0
+    for nevra in "${matches[@]}"; do
         for k in "${KEEP_PACKAGES[@]}"; do
-            [[ "$nevra" == "$k"-* ]] && keep=1
+            [[ "$nevra" == "$k"-* ]] && continue 2
         done
-        if ((keep)); then
-            continue
-        fi
         to_remove+=("$nevra")
-    done < <(rpm -qa --qf '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}\n' "$pattern" 2>/dev/null | sort -u)
+    done
 done
 
 # Multilib i686: with Steam gone nothing hard-requires 32-bit packages,
@@ -348,7 +340,24 @@ rpm -q --quiet rclone restic
 
 ### Intel Core Ultra / Meteor Lake hardware support
 
-bash /ctx/intel-ultra.sh
+# Graphics (VA-API, oneVPL, OpenCL/Level Zero), NPU runtime and firmware
+INTEL_PACKAGES=(
+    microcode_ctl
+    intel-gpu-firmware
+    intel-npu-firmware
+    intel-audio-firmware
+    alsa-sof-firmware
+    libva-intel-media-driver
+    libva-utils
+    libvpl
+    intel-vpl-gpu-rt
+    intel-compute-runtime
+    clinfo
+    intel-npu-driver
+)
+dnf5 install -y --setopt=install_weak_deps=False "${INTEL_PACKAGES[@]}"
+rpm -q --quiet "${INTEL_PACKAGES[@]}" intel-opencl intel-level-zero \
+    v4l2loopback kmod-v4l2loopback
 
 # Use a COPR Example:
 #
@@ -361,25 +370,10 @@ bash /ctx/intel-ultra.sh
 
 systemctl enable podman.socket
 
-### Keep Vulkan drivers for the Intel workstation and virtualization
+### Vulkan drivers for the Intel workstation and virtualization
 
-# Mesa bundles these drivers in one RPM, so remove the unused libraries and
-# their loader manifests together. Intel/HasVK, Lavapipe and VirtIO stay.
-UNUSED_VULKAN_DRIVERS=(
-    radeon
-    nouveau
-    panfrost
-    asahi
-    freedreno
-    powervr_mesa
-    broadcom
-)
-for driver in "${UNUSED_VULKAN_DRIVERS[@]}"; do
-    rm -f "/usr/lib64/libvulkan_${driver}.so" \
-        "/usr/share/vulkan/icd.d/${driver}_icd.x86_64.json"
-done
-
-# Fail the build if a base/package change removed a driver we still need.
+# Mesa ships every driver in one RPM; leave its files alone. Fail the build if a
+# base or package change removed a driver we still need.
 for driver in intel lvp virtio; do
     if [[ ! -s "/usr/lib64/libvulkan_${driver}.so" || \
         ! -s "/usr/share/vulkan/icd.d/${driver}_icd.x86_64.json" ]]; then
@@ -388,57 +382,15 @@ for driver in intel lvp virtio; do
     fi
 done
 
-### Trim files that are not worth their size (pt_BR/en only)
-
-# Translations other than en/pt. Not packaged separately, so rpm -V will report
-# them missing; that is expected.
-find /usr/share/locale -mindepth 1 -maxdepth 1 -type d \
-    ! -name 'en*' ! -name 'pt*' -exec rm -rf {} +
-# Emoji dictionaries for other languages (harmless: the dicts are data files)
-# The dict dir disappears together with ibus; guard it so errexit isn't tripped
-if [ -d /usr/share/ibus/dicts ]; then
-    find /usr/share/ibus/dicts -type f -name 'emoji-*.dict' \
-        ! -name 'emoji-en*' ! -name 'emoji-pt*' -delete
-fi
-# Qt translations (.qm): English is the source language, pt is kept
-for d in /usr/share/qt6/translations /usr/share/qt5/translations; do
-    if [ -d "$d" ]; then
-        find "$d" -type f -name '*.qm' ! -name '*pt*' -delete
-    fi
-done
-# VS Code UI locales other than en/pt (Electron .pak files)
-if [ -d /usr/share/code/locales ]; then
-    find /usr/share/code/locales -type f -name '*.pak' \
-        ! -name 'en-*' ! -name 'pt-*' -delete
-fi
-# Package docs, man pages and wallpapers (licenses are kept)
-rm -rf /usr/share/doc /usr/share/man /usr/share/wallpapers
-# Bundled Bazzite documentation (HTML copy + launcher, unowned by rpm)
-rm -rf /usr/share/ublue-os/docs
-rm -f /usr/share/applications/bazzite-documentation.desktop
-
 ### Cleanup
+
+# docker-ce is removed above, but its scriptlet leaves the group behind
+if grep -q '^docker:' /etc/group; then
+    groupdel docker
+fi
 
 # dnf leaves per-repo state (countme) in /var, which bootc lint flags
 rm -rf /var/lib/dnf/repos
 # Same for the runtime-only state the dnf and selinux-policy transactions
 # left behind in /run during this build
 rm -rf /run/dnf /run/selinux-policy
-
-# Big dnf transactions leave a huge sqlite WAL (~100+ MB) in the rpmdb.
-# Flush it, then switch to DELETE journaling so RPM queries work on a read-only
-# deployment without needing to create WAL/shared-memory files alongside it.
-python3 - <<'PY'
-import sqlite3
-
-db = sqlite3.connect("file:/usr/share/rpm/rpmdb.sqlite?mode=rw", uri=True)
-try:
-    checkpoint = db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
-    if checkpoint[0] != 0:
-        raise RuntimeError("RPM database WAL checkpoint is busy")
-    mode = db.execute("PRAGMA journal_mode=DELETE").fetchone()[0]
-    if mode.lower() != "delete":
-        raise RuntimeError(f"Unexpected RPM database journal mode: {mode}")
-finally:
-    db.close()
-PY
