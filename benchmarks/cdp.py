@@ -83,7 +83,9 @@ def medir_pagina(chrome, url, expressao, perfil, limite=1800, extras=()):
     perfil.mkdir(parents=True)
     processo = subprocess.Popen([
         *chrome, f"--user-data-dir={perfil}", "--remote-debugging-port=0", "--no-first-run",
-        "--no-default-browser-check", "--disable-extensions", "--start-maximized", *extras, url,
+        "--no-default-browser-check", "--disable-extensions", "--start-maximized",
+        # Sem isto, o teste quase para quando outra janela cobre o Chrome.
+        "--disable-backgrounding-occluded-windows", *extras, url,
     ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         fim = time.monotonic() + limite
@@ -107,9 +109,13 @@ def medir_pagina(chrome, url, expressao, perfil, limite=1800, extras=()):
         pagina = Pagina(alvo["webSocketDebuggerUrl"])
         try:
             while time.monotonic() < fim:
+                if pagina.avaliar("document.visibilityState") == "hidden":
+                    raise RuntimeError("a janela do teste foi minimizada; deixe-a visível")
                 if valor := pagina.avaliar(expressao):
                     return valor, versao
                 time.sleep(5)
+        except (OSError, ValueError) as e:
+            raise RuntimeError("o Chrome foi fechado durante o teste") from e
         finally:
             pagina.f.close()
             pagina.s.close()

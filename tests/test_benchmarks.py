@@ -17,7 +17,7 @@ import resultados  # noqa: E402
 import testes  # noqa: E402
 
 AMBIENTE = {
-    "maquina_virtual": False, "minutos_ligado": 30, "na_tomada": True,
+    "maquina_virtual": False, "minutos_ligado": 30, "carga_fundo_pct": 2, "na_tomada": True,
     "modo_energia": "desempenho", "bios": "1.27.1", "modelo": "Latitude 5450",
     "disco": {"modelo": "A", "conexao": "nvme", "criptografado": True},
 }
@@ -73,7 +73,7 @@ class Leitura(unittest.TestCase):
         self.assertEqual(testes.resumir_sensores(amostras)["consumo_medio_w"], 15)
 
     def test_carga_continua(self):
-        self.assertEqual(testes.manutencao([100, 90, 80, 70, 60, 60, 50, 50]), 50)
+        self.assertEqual(testes.manutencao([90, 100, 80, 70, 60, 60, 50, 50]), 50)
         with self.assertRaises(testes.Falha):
             testes.manutencao([100, 90])
 
@@ -125,8 +125,11 @@ class Condicoes(unittest.TestCase):
         t = testes.TESTES["CPU-2"]
         self.assertEqual(bench.condicoes(t, AMBIENTE), [])
         ruim = AMBIENTE | {"na_tomada": False, "modo_energia": "economia", "minutos_ligado": 1,
-                           "maquina_virtual": True}
-        self.assertEqual(len(bench.condicoes(t, ruim)), 4)
+                           "maquina_virtual": True, "carga_fundo_pct": 14}
+        self.assertEqual(len(bench.condicoes(t, ruim)), 5)
+
+    def test_carga_de_fundo(self):
+        self.assertTrue(0 <= ambiente.carga_fundo_pct(0.5) <= 100)
 
     def test_bateria(self):
         t = testes.TESTES["BAT-1"]

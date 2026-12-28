@@ -16,6 +16,10 @@ import resultados
 from testes import AQUI, SPEEDOMETER, TESTES, Contexto, Falha
 
 
+# Um sistema parado fica bem abaixo disso; um emulador ou um backup, acima.
+CARGA_MAXIMA_PCT = 8
+
+
 def condicoes(t, amb):
     """Regras do README que não estão sendo cumpridas agora."""
     problemas = []
@@ -23,6 +27,9 @@ def condicoes(t, amb):
         problemas.append("rodando em máquina virtual")
     if amb["minutos_ligado"] < t.minutos_ligado:
         problemas.append(f"PC ligado há menos de {t.minutos_ligado} min")
+    # No BAT-4 o PC acabou de acordar, e a carga só é lida depois do teste.
+    if t.minutos_ligado and amb["carga_fundo_pct"] > CARGA_MAXIMA_PCT:
+        problemas.append(f"outros programas usam {amb['carga_fundo_pct']}% do processador")
     if t.energia == "qualquer":
         return problemas
     na_tomada = amb["na_tomada"]

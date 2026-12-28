@@ -257,10 +257,10 @@ def cpu6(ctx):
 
 
 def manutencao(pontos):
-    """Desempenho do último quarto em relação à primeira volta, em %."""
+    """Desempenho do último quarto em relação à melhor volta, em %."""
     if len(pontos) < 4:
         raise Falha("a carga contínua teve menos de 4 voltas; aumente a duração")
-    return 100 * statistics.mean(pontos[-(len(pontos) // 4):]) / pontos[0]
+    return 100 * statistics.mean(pontos[-(len(pontos) // 4):]) / max(pontos)
 
 
 # --- Navegador -------------------------------------------------------------------

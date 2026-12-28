@@ -189,6 +189,27 @@ def memoria_em_uso_gb():
     return (int(info["MemTotal"]) - int(info["MemAvailable"])) / 2**20
 
 
+def tempos_cpu():
+    """Tempo ocioso e tempo total somados de todos os processadores."""
+    if WINDOWS:
+        ocioso, nucleo, usuario = (ctypes.c_ulonglong() for _ in range(3))
+        if not ctypes.windll.kernel32.GetSystemTimes(
+                ctypes.byref(ocioso), ctypes.byref(nucleo), ctypes.byref(usuario)):
+            raise ctypes.WinError()
+        # No Windows, o tempo de núcleo já inclui o ocioso.
+        return ocioso.value, nucleo.value + usuario.value
+    campos = [int(v) for v in ler("/proc/stat").splitlines()[0].split()[1:9]]
+    return campos[3] + campos[4], sum(campos)
+
+
+def carga_fundo_pct(segundos=10):
+    """Uso do processador por outros programas enquanto o script só espera."""
+    ocioso, total = tempos_cpu()
+    time.sleep(segundos)
+    ocioso_fim, total_fim = tempos_cpu()
+    return round(100 * (1 - (ocioso_fim - ocioso) / (total_fim - total)), 1)
+
+
 def maquina_virtual():
     if WINDOWS:
         d = powershell("Get-CimInstance Win32_ComputerSystem | Select-Object Model,Manufacturer")
@@ -265,6 +286,8 @@ def saude_disco(alvo):
 
 
 def coletar():
+    # Antes das outras leituras, que também usam o processador.
+    carga = carga_fundo_pct()
     b = bateria()
     dados = {
         "so": platform.system().lower(),
@@ -273,6 +296,7 @@ def coletar():
         "na_tomada": b["na_tomada"] if b else None,
         "bateria_pct": round(100 * b["mwh"] / b["total_mwh"]) if b else None,
         "modo_energia": modo_energia(b["na_tomada"] if b else True),
+        "carga_fundo_pct": carga,
         "minutos_ligado": round(segundos_ligado() / 60),
         "disco": disco(),
     }

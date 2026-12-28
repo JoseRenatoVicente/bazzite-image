@@ -31,7 +31,7 @@ A **rodada 1** é o mínimo para comparar um sistema. A **rodada 2** aprofunda o
 | CPU-3 | Renderizar em 3D | Blender Benchmark, CPU | amostras/min | maior | 1 |
 | CPU-4 | Compilar um projeto real | Go, [GitHub CLI](https://github.com/cli/cli) | segundos | menor | 1 |
 | CPU-5 | Converter vídeo por software | FFmpeg, x264 e SVT-AV1 | quadros/s | maior | 2 |
-| CPU-6 | Carga contínua por 20 min | Blender em repetição | % mantida do início ao fim, °C, GHz e watts | maior % | 1 |
+| CPU-6 | Carga contínua por 20 min | Blender em repetição | % mantida em relação à melhor volta, °C, GHz e watts | maior % | 1 |
 
 - **CPU-4:** os dois sistemas compilam para o mesmo destino (`GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -a`),
   para que o trabalho seja idêntico. As dependências são baixadas antes.
@@ -199,8 +199,11 @@ python bench.py comparar --saida resultados/RESUMO.md
 
 Detalhes que importam:
 
-- **Condições:** o script recusa medir em máquina virtual, no modo de energia errado, com a tomada errada ou logo após ligar.
+- **Condições:** o script recusa medir em máquina virtual, no modo de energia errado, com a tomada errada,
+  logo após ligar ou com outros programas usando mais de 8% do processador.
   `--ignorar-condicoes` mede mesmo assim, mas deixa o resultado fora da comparação.
+- **WEB-1 e BAT-5:** deixe a janela do Chrome visível até o fim.
+- **Windows:** se `python` abrir a Microsoft Store, use `py`.
 - **CPU-4:** qualquer Go recente serve. Ele baixa sozinho a versão exata do teste e o código do GitHub CLI.
 - **GPU-2 e BAT-2:** o vídeo de teste é criado em `trabalho/video.mp4` na primeira vez. Copie esse arquivo para os outros
   sistemas; o script confere se é o mesmo.
