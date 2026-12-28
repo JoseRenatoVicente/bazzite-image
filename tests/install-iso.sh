@@ -63,7 +63,7 @@ label: gpt
 size=260M, type=uefi, name="EFI system partition"
 type=EBD0A0A2-B9E5-4433-87C0-68B6B72699C7, name="Basic data partition"
 PARTITIONS
-mkfs.vfat --offset 2048 "$work/internal.raw" 262144 >/dev/null
+mkfs.vfat -F 16 --offset 2048 "$work/internal.raw" 262144 >/dev/null
 internal_hash=$(sha256sum <"$work/internal.raw")
 
 install() {
