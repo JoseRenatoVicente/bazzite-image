@@ -11,17 +11,25 @@ autopart --type=btrfs --encrypted --luks-version=luks2
 %pre-install --erroronfail --interpreter=/bin/bash
 set -euo pipefail
 
+# Anaconda only shows a generic error, so print the reason on the console too
+refuse() {
+    echo "ERROR: $1" >&2
+    { echo "ERROR: $1" >/dev/console; } 2>/dev/null || true
+    exit 1
+}
+
 require_luks() {
     if ! lsblk -nso TYPE "$1" | grep -x crypt >/dev/null; then
-        echo "ERROR: $2 ($1) is not encrypted. LUKS is mandatory for this image." >&2
-        exit 1
+        refuse "$2 ($1) is not encrypted. LUKS is mandatory for this image."
     fi
 }
 
 mounts=$(findmnt -nlvo TARGET,SOURCE)
 root_checked=0
 while read -r target source; do
-    # Anaconda mounts the new system below /mnt/sysimage and /mnt/sysroot
+    # Anaconda mounts the new system below /mnt/sysimage and /mnt/sysroot, and
+    # /mnt is a link to /var/mnt in the installer
+    target=${target#/var}
     [[ "$source" == /dev/* && "$target/" =~ ^/mnt/sys(image|root)/ ]] || continue
     case "$target" in
         # The bootloader has to read these before the disk is unlocked
@@ -31,8 +39,7 @@ while read -r target source; do
     require_luks "$source" "$target"
 done <<<"$mounts"
 if ((root_checked == 0)); then
-    echo "ERROR: could not find the root filesystem to check its encryption." >&2
-    exit 1
+    refuse "could not find the root filesystem to check its encryption."
 fi
 
 swaps=$(swapon --show=NAME --noheadings)

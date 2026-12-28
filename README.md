@@ -133,7 +133,8 @@ confere o LUKS e inicia o sistema instalado.
 
 A ISO já seleciona LUKS2 e pede a senha durante a instalação. A senha nunca fica
 gravada na ISO. Se outro particionamento deixar a raiz, outra partição de dados ou o
-swap sem criptografia, a instalação é interrompida antes de copiar o sistema. Só
+swap sem criptografia, a instalação é interrompida antes de copiar o sistema,
+com um erro genérico do Anaconda. Só
 `/boot` e a partição EFI ficam abertas, porque o boot precisa delas. Em máquinas com
 mais de um disco, confira quais estão selecionados.
 

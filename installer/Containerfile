@@ -44,4 +44,4 @@ RUN mkdir -p "$(realpath -m /root)" && \
 ARG PAYLOAD
 COPY interactive-defaults.ks /usr/share/anaconda/interactive-defaults.ks
 RUN test -n "${PAYLOAD}" && \
-    sed -i "s|@PAYLOAD@|${PAYLOAD}|" /usr/share/anaconda/interactive-defaults.ks
+    sed -i "/^bootc /s|@PAYLOAD@|${PAYLOAD}|" /usr/share/anaconda/interactive-defaults.ks

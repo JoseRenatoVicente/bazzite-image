@@ -71,11 +71,14 @@ class InstallerEncryptionTest(unittest.TestCase):
     def test_encrypted_layout_is_accepted(self):
         mounts = "/mnt/sysimage /dev/mapper/luks-1\n/mnt/sysimage/proc proc"
         self.assertEqual(self.run_check(mounts + self.BOOT), 0)
+        linked = (mounts + self.BOOT).replace("/mnt/", "/var/mnt/")
+        self.assertEqual(self.run_check(linked), 0)
 
     def test_unencrypted_layouts_are_refused(self):
         root = "/mnt/sysimage /dev/mapper/luks-1"
         for name, mounts, swaps in (
             ("root", "/mnt/sysimage /dev/sda3" + self.BOOT, ""),
+            ("linked root", "/var/mnt/sysimage /dev/sda3", ""),
             ("home", root + "\n/mnt/sysimage/home /dev/sda4", ""),
             ("swap", root, "/dev/sda5"),
             ("no root found", "/mnt/sysimage/proc proc", ""),
