@@ -1,0 +1,141 @@
+# Benchmarks: Windows x Linux
+
+Comparação de desempenho entre o Windows e várias distros Linux no mesmo notebook.
+**O Windows é sempre a base (100%)**, e cada distro é comparada com ele, nunca só com outra distro.
+
+Este arquivo define o que será medido. Ainda não há scripts nem resultados.
+
+**Máquina:** Dell Latitude 5450, Core Ultra 7 165U, GPU integrada Intel `8086:7d45` e NPU `8086:7d1d`.
+
+## Sistemas
+
+| Sistema | Papel | Situação |
+|---|---|---|
+| Windows já instalado no notebook | Base | Definido |
+| `bazzite-image` | Imagem deste repositório | Definido |
+| Bazzite DX | Mostra o efeito das nossas mudanças | Proposta |
+| Fedora KDE | Mostra o efeito do Bazzite sobre o Fedora | Proposta |
+| Ubuntu LTS | Distro mais comum em notebooks certificados | Proposta |
+| CachyOS | Distro voltada a desempenho | Proposta |
+
+## Lista de testes
+
+A **rodada 1** é o mínimo para comparar um sistema. A **rodada 2** aprofunda o resultado.
+
+### Processador
+
+| ID | Teste | Ferramenta | Medida | Melhor | Rodada |
+|---|---|---|---|---|---|
+| CPU-1 | Uso geral, um núcleo e vários | Geekbench 7 | pontos | maior | 1 |
+| CPU-2 | Compactar e descompactar | 7-Zip (`7z b`) | MIPS | maior | 1 |
+| CPU-3 | Renderizar em 3D | Blender Benchmark, CPU | amostras/min | maior | 1 |
+| CPU-4 | Compilar um projeto real | Go, [GitHub CLI](https://github.com/cli/cli) | segundos | menor | 1 |
+| CPU-5 | Converter vídeo por software | FFmpeg, x264 e SVT-AV1 | quadros/s | maior | 2 |
+| CPU-6 | Carga contínua por 20 min | Blender em repetição | % mantida do início ao fim, °C | maior % | 1 |
+
+- **CPU-4:** os dois sistemas compilam para o mesmo destino (`GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -a`),
+  para que o trabalho seja idêntico. As dependências são baixadas antes.
+- **CPU-6:** importa muito neste notebook, porque o controle de temperatura e energia
+  é diferente em cada sistema (Intel Dynamic Tuning no Windows, `thermald` no Linux, se ativo).
+
+### Navegador
+
+| ID | Teste | Ferramenta | Medida | Melhor | Rodada |
+|---|---|---|---|---|---|
+| WEB-1 | Resposta de páginas | Speedometer 3.1 | pontos | maior | 1 |
+| WEB-2 | JavaScript e WebAssembly pesados | JetStream 3 | pontos | maior | 2 |
+| WEB-3 | Animação e gráficos | MotionMark | pontos | maior | 2 |
+
+Usar a mesma versão do Chrome, com perfil novo e sem extensões.
+
+### Vídeo e gráficos
+
+| ID | Teste | Ferramenta | Medida | Melhor | Rodada |
+|---|---|---|---|---|---|
+| GPU-1 | Gráficos 3D em Vulkan | GravityMark | quadros/s | maior | 1 |
+| GPU-2 | Converter vídeo pela GPU | FFmpeg com Quick Sync (H.264, HEVC, AV1) | quadros/s | maior | 1 |
+| GPU-3 | Jogo de Windows | Jogo com benchmark interno; Proton no Linux | média e 1% piores quadros | maior | 2 |
+
+**GPU-3** compara o jogo nativo no Windows com a camada Proton. Falta escolher o jogo.
+
+### Inteligência artificial
+
+| ID | Teste | Ferramenta | Medida | Melhor | Rodada |
+|---|---|---|---|---|---|
+| IA-1 | Modelo de visão em CPU, GPU e NPU | OpenVINO `benchmark_app` | inferências/s e latência | maior; menor | 2 |
+| IA-2 | Modelo de linguagem local | llama.cpp `llama-bench`, CPU e Vulkan | tokens/s | maior | 2 |
+
+**IA-1:** a [lista oficial do OpenVINO](https://docs.openvino.ai/systemrequirements) não inclui o Fedora
+entre os sistemas com suporte a GPU e NPU. Se não funcionar, o resultado é registrado como "não roda".
+
+### Disco
+
+| ID | Teste | Ferramenta | Medida | Melhor | Rodada |
+|---|---|---|---|---|---|
+| SSD-1 | Leitura e gravação sequencial | fio, blocos de 1 MiB | MB/s | maior | 2 |
+| SSD-2 | Leitura e gravação aleatória | fio, blocos de 4 KiB, fila 1 e 32 | IOPS e latência | maior; menor | 2 |
+| SSD-3 | Muitos arquivos pequenos | `git clone` local e `git status` | segundos | menor | 2 |
+
+**Só valem se os dois sistemas estiverem no mesmo SSD.** Com o Linux em um SSD externo, não entram na comparação.
+O fio usa `direct=1`, com `windowsaio` no Windows e `io_uring` no Linux.
+
+### Rede
+
+| ID | Teste | Ferramenta | Medida | Melhor | Rodada |
+|---|---|---|---|---|---|
+| NET-1 | Velocidade do Wi-Fi | iperf3 com outro PC ligado por cabo | Mbit/s | maior | 2 |
+
+Manter o mesmo lugar, a mesma rede e a mesma banda.
+
+### Bateria e suspensão
+
+| ID | Teste | Como medir | Medida | Melhor | Rodada |
+|---|---|---|---|---|---|
+| BAT-1 | Parado, com a tela ligada | 1 h na área de trabalho | watts | menor | 1 |
+| BAT-2 | Vídeo local em tela cheia | 1 h, mesmo arquivo 1080p e mesmo player | watts | menor | 1 |
+| BAT-3 | Navegação | 1 h, mesma sequência automática de páginas | watts | menor | 2 |
+| BAT-4 | Suspenso | 8 h com a tampa fechada | % de bateria perdida | menor | 1 |
+
+Os watts saem da carga (mWh) no início e no fim: `powercfg /batteryreport` no Windows e
+`/sys/class/power_supply/BAT*/` no Linux. Um SSD externo também consome bateria: para comparar, deixe-o
+conectado também no Windows, e mesmo assim trate o resultado como aproximado.
+
+### Sistema
+
+| ID | Teste | Como medir | Medida | Melhor | Rodada |
+|---|---|---|---|---|---|
+| SIS-1 | Tempo para ligar | Vídeo da tela, do logo da Dell ao login, sem contar a digitação de senhas | segundos | menor | 2 |
+| SIS-2 | Memória em repouso | 5 min após o login | GB em uso | menor | 1 |
+| SIS-3 | Voltar da suspensão | Vídeo da tela, 10 vezes | segundos e falhas | menor | 2 |
+
+**SIS-1** também depende do disco e só é comparável no mesmo SSD.
+**SIS-2** é informativo, porque cada sistema conta o cache de um jeito.
+
+## Regras para a comparação ser justa
+
+1. **Direto no hardware.** Nada em máquina virtual nem no WSL.
+2. **Mesma máquina, mesma BIOS** e mesmas configurações de BIOS em todos os sistemas.
+3. **Mesma versão das ferramentas** e mesmos arquivos de entrada, anotados junto do resultado.
+4. **Energia:** na tomada e no modo de desempenho máximo, exceto os testes `BAT`, que usam o modo equilibrado.
+   Brilho da tela fixo e igual, medido na prática e não só pela porcentagem.
+5. **Sistema como o usuário usa:** atualizado, com antivírus, criptografia de disco e proteções padrão ligados.
+   Anotar o estado do BitLocker/LUKS e da Integridade de Memória do Windows.
+6. **Antes de medir:** reiniciar, esperar 10 min e pausar atualizações, indexação e sincronização. Mesmo ambiente e superfície.
+7. **Repetições:** 5 vezes, descartando a primeira e usando a mediana das outras 4. `CPU-6` e `BAT` rodam 2 vezes.
+   Se a variação passar de 5%, repetir.
+8. **Refazer a base** quando a BIOS, o Windows ou a versão de uma ferramenta mudar.
+
+O Geekbench gratuito [salva os resultados on-line](https://geekbench.com/editions); o modo offline e a linha de
+comando exigem a versão Pro. No Blender Benchmark, [publicar é opcional](https://opendata.blender.org/about/).
+
+## Como ler o resultado
+
+- **Maior é melhor:** `distro / Windows × 100`
+- **Menor é melhor:** `Windows / distro × 100`
+
+Acima de 100, a distro foi melhor que o Windows. Uma diferença menor que a variação entre as repetições é empate.
+O resumo traz uma média geométrica por categoria, sem nota única, porque ela esconderia, por exemplo,
+uma distro rápida que gasta mais bateria. Teste que não roda aparece como "não roda" e fica fora da média.
+
+Cada resultado registra: data, sistema e versão, kernel ou build, versão da BIOS e dos drivers de vídeo,
+disco usado, modo de energia, versão da ferramenta e todos os valores medidos, além da mediana.
