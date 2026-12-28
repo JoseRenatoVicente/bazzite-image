@@ -119,6 +119,24 @@ cat >"$work/dropin.conf" <<'UNIT'
 Wants=boot-test.service
 UNIT
 
+# If the boot never gets to the checks, report what it is waiting for
+cat >"$work/stuck.service" <<'UNIT'
+[Unit]
+Description=Boot test: report a stuck boot
+DefaultDependencies=no
+Conflicts=shutdown.target
+Before=shutdown.target
+[Service]
+ExecStart=/bin/bash -c 'sleep 600; systemctl get-default; systemctl list-jobs --no-pager; systemctl --failed --no-pager'
+StandardOutput=file:/dev/ttyS1
+StandardError=inherit
+UNIT
+
+cat >"$work/stuck.conf" <<'UNIT'
+[Unit]
+Wants=boot-test-stuck.service
+UNIT
+
 credential() {
     printf 'type=11,value=io.systemd.credential.binary:%s=%s' "$1" "$(base64 -w0 "$2")"
 }
@@ -138,6 +156,8 @@ sudo timeout 900 qemu-system-x86_64 \
     -smbios "$(credential boot-test.script "$work/check.sh")" \
     -smbios "$(credential systemd.extra-unit.boot-test.service "$work/check.service")" \
     -smbios "$(credential systemd.unit-dropin.graphical.target "$work/dropin.conf")" \
+    -smbios "$(credential systemd.extra-unit.boot-test-stuck.service "$work/stuck.service")" \
+    -smbios "$(credential systemd.unit-dropin.multi-user.target "$work/stuck.conf")" \
     "${extra[@]}" -serial stdio -serial "file:$work/result.log" </dev/null || status=$?
 
 echo

@@ -82,6 +82,10 @@ luks=$(lsblk -nrpo NAME,FSTYPE "$loop" | awk '$2 == "crypto_LUKS" { print $1 }')
 printf boot-test | sudo cryptsetup open --key-file=- "$luks" boot-test-root
 sudo mount -o ro,subvol=root /dev/mapper/boot-test-root "$work/mnt"
 sudo test -d "$work/mnt/ostree/deploy"
+default=$(sudo find "$work/mnt/ostree/deploy" -mindepth 7 -maxdepth 7 \
+    -path '*/etc/systemd/system/default.target' -printf '%l\n')
+echo "Default target: $default"
+[[ "$default" == */graphical.target ]]
 sudo umount "$work/mnt"
 sudo cryptsetup close boot-test-root
 sudo losetup -d "$loop"

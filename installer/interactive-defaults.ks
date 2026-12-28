@@ -50,5 +50,7 @@ done <<<"$swaps"
 %end
 
 %post --erroronfail
+# Anaconda picks text mode when it finds no login manager in the RPM database
+systemctl set-default graphical.target
 bootc switch --mutate-in-place --enforce-container-sigpolicy --transport registry ghcr.io/joserenatovicente/bazzite-image:latest
 %end
