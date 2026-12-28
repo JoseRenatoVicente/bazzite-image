@@ -384,6 +384,34 @@ rpm -q --quiet "${INTEL_PACKAGES[@]}" intel-opencl intel-level-zero \
 
 systemctl enable podman.socket
 
+### Security hardening
+
+# Most settings are files in system_files/. These need the base configuration.
+
+# Reject every incoming connection (firewalld.conf may be a symlink)
+sed -i --follow-symlinks 's/^DefaultZone=.*/DefaultZone=closed/' /etc/firewalld/firewalld.conf
+grep -qx 'DefaultZone=closed' /etc/firewalld/firewalld.conf
+
+# Lock accounts after repeated wrong passwords, as set in faillock.conf
+authselect enable-feature with-faillock
+grep -q pam_faillock /etc/pam.d/system-auth
+grep -q pam_faillock /etc/pam.d/password-auth
+
+# Printing, location and update sharing. See the README to turn them back on.
+systemctl mask cups.service cups.socket cups.path cups-browsed.service \
+    geoclue.service passim.service
+
+# KDE: no downloads of third-party themes and widgets, and no thumbnails, since
+# generating them parses untrusted files. KConfig merges repeated groups.
+cat >>/etc/xdg/kdeglobals <<'EOF'
+
+[KDE Action Restrictions][$i]
+ghns=false
+
+[PreviewSettings]
+Plugins=
+EOF
+
 ### Vulkan drivers for the Intel workstation and virtualization
 
 # Mesa ships every driver in one RPM; leave its files alone. Fail the build if a
