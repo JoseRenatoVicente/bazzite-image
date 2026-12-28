@@ -1,7 +1,8 @@
 #!/bin/bash
 # Boot an image with QEMU/UEFI. The argument is an image in the current user's
 # podman storage, which is first installed to a disk, or an installed raw disk
-# (set LUKS_PASSPHRASE if it is encrypted). The checks are injected through
+# (set LUKS_PASSPHRASE if it is encrypted, USB_DISK to attach it as a USB disk and
+# SECURE_BOOT_KEY to turn Secure Boot on with that PEM key enrolled). The checks are injected through
 # systemd credentials, so nothing in the tested image is changed.
 set -euo pipefail
 
@@ -95,6 +96,7 @@ echo "DNS over TLS lookup:"
 timeout 20 resolvectl query quad9.net
 echo "NTS sources:"
 chronyc -N authdata
+mokutil --sb-state
 echo "boot-test result: $result"
 systemctl poweroff --no-block
 CHECK
@@ -141,17 +143,33 @@ credential() {
     printf 'type=11,value=io.systemd.credential.binary:%s=%s' "$1" "$(base64 -w0 "$2")"
 }
 
-cp /usr/share/OVMF/OVMF_VARS_4M.fd "$work/vars.fd"
 extra=()
+machine=q35,accel=kvm
+code=/usr/share/OVMF/OVMF_CODE_4M.fd
+if [[ -n "${SECURE_BOOT_KEY:-}" ]]; then
+    # What MokManager does when the user confirms the key on the first boot
+    virt-fw-vars --input /usr/share/OVMF/OVMF_VARS_4M.ms.fd --output "$work/vars.fd" \
+        --add-mok 605dab50-e046-4300-abb6-3dd810dd8b23 "$SECURE_BOOT_KEY"
+    code=/usr/share/OVMF/OVMF_CODE_4M.secboot.fd
+    machine+=,smm=on
+    extra+=(-global "driver=cfi.pflash01,property=secure,value=on")
+else
+    cp /usr/share/OVMF/OVMF_VARS_4M.fd "$work/vars.fd"
+fi
+if [[ -n "${USB_DISK:-}" ]]; then
+    extra+=(-drive "if=none,id=disk,format=raw,file=$disk"
+        -device qemu-xhci -device "usb-storage,drive=disk")
+else
+    extra+=(-drive "if=virtio,format=raw,file=$disk")
+fi
 if [[ -n "${LUKS_PASSPHRASE:-}" ]]; then
     extra+=(-smbios "type=11,value=io.systemd.credential:cryptsetup.passphrase=$LUKS_PASSPHRASE")
 fi
 status=0
 sudo timeout 900 qemu-system-x86_64 \
-    -machine q35,accel=kvm -cpu host -smp 4 -m 6G \
-    -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
+    -machine "$machine" -cpu host -smp 4 -m 6G \
+    -drive "if=pflash,format=raw,readonly=on,file=$code" \
     -drive "if=pflash,format=raw,file=$work/vars.fd" \
-    -drive "if=virtio,format=raw,file=$disk" \
     -nic user,model=virtio-net-pci -device virtio-vga -display none \
     -smbios "$(credential boot-test.script "$work/check.sh")" \
     -smbios "$(credential systemd.extra-unit.boot-test.service "$work/check.service")" \
@@ -164,5 +182,9 @@ echo
 sudo cat "$work/result.log"
 if ! sudo grep -q 'boot-test result: PASS' "$work/result.log"; then
     echo "ERROR: the image did not pass the boot test (QEMU status $status)" >&2
+    exit 1
+fi
+if [[ -n "${SECURE_BOOT_KEY:-}" ]] && ! sudo grep -q '^SecureBoot enabled' "$work/result.log"; then
+    echo "ERROR: Secure Boot was not on during the test" >&2
     exit 1
 fi

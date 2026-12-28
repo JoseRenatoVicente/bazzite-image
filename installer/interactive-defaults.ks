@@ -24,8 +24,15 @@ require_luks() {
     fi
 }
 
+# The physical disks behind a device
+disks_of() {
+    lsblk -nsro NAME,TYPE "$1" | awk '$2 == "disk" { print $1 }' | sort -u
+}
+
 mounts=$(findmnt -nlvo TARGET,SOURCE)
 root_checked=0
+root_disks=
+boot_sources=()
 while read -r target source; do
     # Anaconda mounts the new system below /mnt/sysimage and /mnt/sysroot, and
     # /mnt is a link to /var/mnt in the installer
@@ -33,8 +40,14 @@ while read -r target source; do
     [[ "$source" == /dev/* && "$target/" =~ ^/mnt/sys(image|root)/ ]] || continue
     case "$target" in
         # The bootloader has to read these before the disk is unlocked
-        /mnt/sys*/boot | /mnt/sys*/boot/*) continue ;;
-        /mnt/sysimage | /mnt/sysroot) root_checked=1 ;;
+        /mnt/sys*/boot | /mnt/sys*/boot/*)
+            boot_sources+=("$source")
+            continue
+            ;;
+        /mnt/sysimage | /mnt/sysroot)
+            root_checked=1
+            root_disks=$(disks_of "$source")
+            ;;
     esac
     require_luks "$source" "$target"
 done <<<"$mounts"
@@ -42,11 +55,36 @@ if ((root_checked == 0)); then
     refuse "could not find the root filesystem to check its encryption."
 fi
 
+# An external disk must boot on its own, and the bootloader of another system
+# must not be touched
+for source in "${boot_sources[@]}"; do
+    for disk in $(disks_of "$source"); do
+        if ! grep -xF "$disk" <<<"$root_disks" >/dev/null; then
+            refuse "$source is on $disk, but the system is on ${root_disks//$'\n'/ }. Keep the boot partitions on the same disk."
+        fi
+    done
+done
+
 swaps=$(swapon --show=NAME --noheadings)
 while read -r swap; do
     [[ "$swap" == /dev/* && "$swap" != /dev/zram* ]] || continue
     require_luks "$swap" swap
 done <<<"$swaps"
+%end
+
+# Bazzite signs its kernel with its own key. Ask the firmware to enroll it, so the
+# system also starts with Secure Boot on. MokManager asks for the password on the
+# first boot. Not fatal: the key only matters with Secure Boot.
+%post --nochroot --interpreter=/bin/bash
+key=/mnt/sysroot/etc/pki/akmods/certs/akmods-ublue.der
+if mokutil --timeout -1 &&
+    printf 'universalblue\nuniversalblue\n' | mokutil --import "$key"; then
+    message="Secure Boot key enrollment requested"
+else
+    message="WARNING: could not request the Secure Boot key enrollment"
+fi
+echo "$message"
+echo "$message" >/dev/console
 %end
 
 %post --erroronfail

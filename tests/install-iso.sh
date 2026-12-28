@@ -1,6 +1,8 @@
 #!/bin/bash
-# Install from ISO in QEMU/UEFI using its own kickstart. The encrypted layout has
-# to produce a LUKS disk, and an unencrypted one has to be refused.
+# Install from ISO in QEMU/UEFI using its own kickstart, to an external USB disk
+# in a computer whose internal disk has Windows. The encrypted layout has to
+# produce a LUKS disk, an unencrypted one has to be refused, and the internal disk
+# must not change. The external disk then has to boot alone, with Secure Boot on.
 set -euo pipefail
 
 iso=$(realpath "$1")
@@ -41,8 +43,9 @@ keyboard br
 timezone America/Sao_Paulo
 rootpw --lock
 firstboot --disable
+ignoredisk --only-use=sda
 zerombr
-clearpart --all --initlabel
+clearpart --all --initlabel --drives=sda
 poweroff
 KS
 grep -q '^autopart .*--encrypted' "$work/shipped.ks"
@@ -53,18 +56,36 @@ sed '/^autopart /c autopart --type=btrfs' "$work/shipped.ks" |
 python3 -m http.server 8000 --bind 127.0.0.1 --directory "$work/http" &
 server=$!
 
+# A stand-in for the internal disk with Windows
+truncate -s 2G "$work/internal.raw"
+sfdisk --quiet "$work/internal.raw" <<'PARTITIONS'
+label: gpt
+size=260M, type=uefi, name="EFI system partition"
+type=EBD0A0A2-B9E5-4433-87C0-68B6B72699C7, name="Basic data partition"
+PARTITIONS
+mkfs.vfat --offset 2048 "$work/internal.raw" 262144 >/dev/null
+internal_hash=$(sha256sum <"$work/internal.raw")
+
 install() {
     truncate -s 40G "$work/$1.raw"
+    # Firmware that supports Secure Boot, without keys, so it is off
     cp /usr/share/OVMF/OVMF_VARS_4M.fd "$work/vars.fd"
     sudo timeout "$2" qemu-system-x86_64 \
-        -machine q35,accel=kvm -cpu host -smp 4 -m 8G \
-        -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
+        -machine q35,smm=on,accel=kvm -cpu host -smp 4 -m 8G \
+        -global driver=cfi.pflash01,property=secure,value=on \
+        -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.secboot.fd \
         -drive "if=pflash,format=raw,file=$work/vars.fd" \
-        -drive "if=virtio,format=raw,file=$work/$1.raw" \
+        -drive "if=virtio,format=raw,file=$work/internal.raw" \
+        -drive "if=none,id=external,format=raw,file=$work/$1.raw" \
+        -device qemu-xhci -device usb-storage,drive=external \
         -cdrom "$iso" -nic user,model=virtio-net-pci -display none -no-reboot \
         -kernel "$work/vmlinuz" -initrd "$work/initrd.img" \
         -append "$kargs ip=dhcp inst.ks=http://10.0.2.2:8000/$1.ks inst.cmdline console=ttyS0,115200" \
         -serial stdio </dev/null | tee "$work/$1.log" || true
+    if [[ "$(sha256sum <"$work/internal.raw")" != "$internal_hash" ]]; then
+        echo "ERROR: the installer changed the internal disk" >&2
+        exit 1
+    fi
 }
 
 echo "== An unencrypted layout must be refused"
@@ -74,6 +95,7 @@ rm "$work/plain.raw"
 
 echo "== The default layout must be encrypted"
 install encrypted 2400
+grep -q 'Secure Boot key enrollment requested' "$work/encrypted.log"
 loop=$(sudo losetup --find --show --partscan "$work/encrypted.raw")
 sudo udevadm settle
 lsblk -o NAME,FSTYPE,SIZE "$loop"
@@ -86,11 +108,15 @@ default=$(sudo find "$work/mnt/ostree/deploy" -mindepth 7 -maxdepth 7 \
     -path '*/etc/systemd/system/default.target' -printf '%l\n')
 echo "Default target: $default"
 [[ "$default" == */graphical.target ]]
+key=$(sudo find "$work/mnt/ostree/deploy" -mindepth 8 -maxdepth 8 \
+    -path '*.0/etc/pki/akmods/certs/akmods-ublue.der')
+sudo openssl x509 -inform der -in "$key" -out "$work/mok.pem"
 sudo umount "$work/mnt"
 sudo cryptsetup close boot-test-root
 sudo losetup -d "$loop"
 loop=
 
-echo "== The installed system must unlock and boot"
-LUKS_PASSPHRASE=boot-test tests/boot-vm.sh "$work/encrypted.raw"
+echo "== The external disk must unlock and boot alone, with Secure Boot"
+LUKS_PASSPHRASE=boot-test USB_DISK=1 SECURE_BOOT_KEY="$work/mok.pem" \
+    tests/boot-vm.sh "$work/encrypted.raw"
 echo "ISO installation OK"

@@ -99,7 +99,11 @@ class InstallerEncryptionTest(unittest.TestCase):
             for name, body in {
                 "findmnt": f"printf '%s\\n' '{mounts}'",
                 "swapon": f"printf '%s\\n' '{swaps}'",
-                "lsblk": 'case "$3" in *luks*) echo crypt ;; esac; echo part; echo disk',
+                "lsblk": """
+                    disk=sda
+                    [[ "$3" != *nvme* ]] || disk=nvme0n1
+                    if [[ "$2" == NAME,TYPE ]]; then echo "$disk disk"; exit; fi
+                    case "$3" in *luks*) echo crypt ;; esac; echo part; echo disk""",
             }.items():
                 path = Path(temp) / name
                 path.write_text(f"#!/bin/bash\n{body}\n")
@@ -116,6 +120,13 @@ class InstallerEncryptionTest(unittest.TestCase):
         self.assertEqual(self.run_check(mounts + self.BOOT), 0)
         linked = (mounts + self.BOOT).replace("/mnt/", "/var/mnt/")
         self.assertEqual(self.run_check(linked), 0)
+
+    def test_boot_partitions_must_be_on_the_system_disk(self):
+        root = "/mnt/sysimage /dev/mapper/luks-1"
+        for mount in ("boot", "boot/efi"):
+            with self.subTest(mount):
+                other = f"\n/mnt/sysimage/{mount} /dev/nvme0n1p1"
+                self.assertNotEqual(self.run_check(root + other), 0)
 
     def test_unencrypted_layouts_are_refused(self):
         root = "/mnt/sysimage /dev/mapper/luks-1"
