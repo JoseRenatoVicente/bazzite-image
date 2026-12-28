@@ -14,6 +14,7 @@ on:
       - main
     paths:
       - 'disk_config/iso-kde.toml'
+      - 'tests/install-iso.sh'
       - '.github/workflows/build-disk.yml'
 
 env:
@@ -71,7 +72,17 @@ jobs:
           image: ${{ env.IMAGE_REGISTRY }}/${{ env.IMAGE_NAME }}:${{ env.DEFAULT_TAG }}
           chown: ${{ env.USER_UID }}:${{ env.USER_GID }}
           types: ${{ matrix.disk-type }}
-          additional-args: --use-librepo=True
+          additional-args: --use-librepo=True --rootfs=btrfs
+
+      - name: Install the ISO in a VM
+        timeout-minutes: 60
+        env:
+          OUTPUT: ${{ steps.build.outputs.output-directory }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            qemu-system-x86 ovmf xorriso cryptsetup-bin
+          tests/install-iso.sh "$(find "$OUTPUT" -name '*.iso' -print -quit)"
 
       - name: Upload disk images and Checksum to Job Artifacts
         if: inputs.upload-to-s3 != true && github.event_name != 'pull_request'
