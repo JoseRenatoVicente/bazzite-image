@@ -37,6 +37,9 @@ check() {
 echo
 uname -r
 systemctl --failed --no-legend --plain
+systemctl --failed --no-legend --plain | while read -r unit _; do
+    journalctl -b -u "$unit" --no-pager -n 15
+done
 check bootc status
 check systemctl is-active display-manager.service
 check systemctl is-active NetworkManager.service
@@ -78,6 +81,10 @@ cat >"$work/check.service" <<'UNIT'
 Description=Boot test
 DefaultDependencies=no
 After=graphical.target
+# Bazzite sets kernel arguments and reboots on the first boot. Do not run while
+# that reboot is stopping services; the test starts again on the next boot.
+Conflicts=shutdown.target
+Before=shutdown.target
 [Service]
 Type=oneshot
 ImportCredential=boot-test.script
@@ -100,7 +107,7 @@ sudo timeout 900 qemu-system-x86_64 \
     -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
     -drive "if=pflash,format=raw,file=$work/vars.fd" \
     -drive "if=virtio,format=raw,file=$work/disk.raw" \
-    -nic user,model=virtio-net-pci -device virtio-vga -display none -no-reboot \
+    -nic user,model=virtio-net-pci -device virtio-vga -display none \
     -smbios "$(credential boot-test.script "$work/check.sh")" \
     -smbios "$(credential systemd.extra-unit.boot-test.service "$work/check.service")" \
     -smbios "$(credential systemd.unit-dropin.graphical.target "$work/dropin.conf")" \
