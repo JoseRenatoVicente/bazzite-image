@@ -54,7 +54,8 @@ Vem desativada, porque precisa de um arquivo de swap do tamanho da RAM no seu di
 
 ```bash
 ujust hibernation enable
-systemctl hibernate        # salve seu trabalho antes do primeiro teste
+systemctl reboot
+systemctl hibernate        # depois de reiniciar; salve seu trabalho antes
 ```
 
 **Só funciona com o Secure Boot desligado.** Com ele ligado, o kernel bloqueia a

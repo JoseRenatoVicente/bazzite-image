@@ -112,7 +112,7 @@ enable)
     ;;
 hibernate)
     cat /proc/cmdline
-    swapon --show
+    $tools/hibernation status
     swapon --show=NAME --noheadings | grep -x /var/swap/swapfile || fail "swap is not active"
     [[ ! -e "$state/hibernated" ]] || fail "booted from scratch instead of resuming"
     touch "$state/hibernated" /run/features-marker
@@ -148,7 +148,7 @@ other-tpm)
     systemctl poweroff
     ;;
 final)
-    grep tpm2-device /proc/cmdline && fail "kernel argument left behind"
+    grep -E 'tpm2-device|resume' /proc/cmdline && fail "kernel argument left behind"
     echo "features-test result: PASS"
     systemctl poweroff
     ;;

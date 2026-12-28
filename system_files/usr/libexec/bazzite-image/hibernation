@@ -1,6 +1,7 @@
 #!/bin/bash
-# Create or remove the swap file that hibernation needs. systemd records where
-# the image is in an EFI variable, so no kernel argument is required to resume.
+# Create or remove the swap file that hibernation needs, and the kernel arguments
+# to resume from it. systemd can also find the image through an EFI variable, but
+# it ignores it here: Bazzite's initramfs has no IMAGE_ID to match against.
 set -euo pipefail
 
 DIR=/var/swap
@@ -23,6 +24,7 @@ label() {
 }
 
 remove() {
+    local karg kargs=()
     swapoff "$FILE" 2>/dev/null || true
     sed -i "\|^$FILE |d" /etc/fstab
     systemctl daemon-reload
@@ -32,13 +34,21 @@ remove() {
     fi
     semanage fcontext -d "$FILE" 2>/dev/null || true
     semanage fcontext -d "$DIR" 2>/dev/null || true
+    for karg in $(rpm-ostree kargs); do
+        case "$karg" in
+        resume=* | resume_offset=*) kargs+=("--delete-if-present=$karg") ;;
+        esac
+    done
+    ((${#kargs[@]} == 0)) || rpm-ostree kargs "${kargs[@]}"
 }
 
 enable() {
-    local source memory free
+    local source memory free offset
     # The kernel hides "disk" when lockdown forbids hibernation
     grep -qw disk /sys/power/state ||
         die "o kernel não permite hibernar. Com o Secure Boot ligado, isso é bloqueado; veja o README."
+    ! rpm-ostree kargs | grep -w 'resume' >/dev/null ||
+        die "já existe um argumento de boot resume=. Remova-o antes."
     [[ ! -e "$DIR" ]] || die "$DIR já existe. Rode 'disable' antes."
     [[ "$(findmnt -no FSTYPE -T /var)" == btrfs ]] || die "/var não usa Btrfs."
     source=$(findmnt -nvo SOURCE -T /var)
@@ -55,13 +65,15 @@ enable() {
     label var_t "$DIR"
     btrfs filesystem mkswapfile --size "${memory}k" "$FILE"
     label swapfile_t "$FILE"
-    # Lower priority than zram, which stays in use for normal swapping
-    swapon -p 0 "$FILE"
+    offset=$(btrfs inspect-internal map-swapfile -r "$FILE")
+    rpm-ostree kargs --append="resume=UUID=$(findmnt -nvo UUID -T "$FILE")" \
+        --append="resume_offset=$offset"
+    # Not turned on now: hibernating before the new arguments are in use would
+    # lose the session. Lower priority than zram, which stays the normal swap.
     echo "$FSTAB" >>/etc/fstab
     systemctl daemon-reload
-    can_hibernate | grep -E "yes|challenge" >/dev/null || die "o systemd não aceitou hibernar."
     trap - EXIT
-    echo "Pronto. Salve seu trabalho e teste com: systemctl hibernate"
+    echo "Pronto. Reinicie, salve seu trabalho e teste com: systemctl hibernate"
 }
 
 ((UID == 0)) || die "execute como root."
