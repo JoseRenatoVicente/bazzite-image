@@ -8,6 +8,7 @@ export image_keywords := env_var("IMAGE_KEYWORDS")
 export image_logo_url := env_var("IMAGE_LOGO_URL")
 export default_tag := env_var("DEFAULT_TAG")
 export bib_image := env_var("BIB_IMAGE")
+export image_builder := env_var("IMAGE_BUILDER")
 
 alias build-vm := build-qcow2
 alias rebuild-vm := rebuild-qcow2
@@ -349,7 +350,34 @@ build-raw $target_image=("localhost/" + image_name) $tag=default_tag: && (_build
 
 # Build an ISO virtual machine image
 [group('Build Virtal Machine Image')]
-build-iso $target_image=("localhost/" + image_name) $tag=default_tag: && (_build-bib target_image tag "iso" "disk_config/iso-kde.toml")
+build-iso $target_image=("localhost/" + image_name) $tag=default_tag: (_rootful_load_image target_image tag)
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    installer="localhost/{{ image_name }}-installer:latest"
+    sudo podman build --pull=newer --build-arg "PAYLOAD=${target_image}:${tag}" --tag "${installer}" installer
+
+    BUILDTMP=$(mktemp -p "${PWD}" -d -t _build-iso.XXXXXXXXXX)
+    sudo podman run \
+      --rm \
+      --privileged \
+      --pull=newer \
+      --security-opt label=type:unconfined_t \
+      -v "${BUILDTMP}:/output" \
+      -v /var/lib/containers/storage:/var/lib/containers/storage \
+      "${image_builder}" \
+      build \
+      --bootc-ref "${installer}" \
+      --bootc-installer-payload-ref "${target_image}:${tag}" \
+      --bootc-default-fs ext4 \
+      --output-dir /output \
+      generic-iso
+
+    mkdir -p output/bootiso
+    sudo find "${BUILDTMP}" -name '*.iso' -exec mv -f {} output/bootiso/install.iso \;
+    sudo rm -rf "${BUILDTMP}"
+    sudo chown -R "$(id -u):$(id -g)" output/
+    test -s output/bootiso/install.iso
 
 # Rebuild a QCOW2 virtual machine image
 [group('Build Virtal Machine Image')]
@@ -361,7 +389,7 @@ rebuild-raw $target_image=("localhost/" + image_name) $tag=default_tag: && (_reb
 
 # Rebuild an ISO virtual machine image
 [group('Build Virtal Machine Image')]
-rebuild-iso $target_image=("localhost/" + image_name) $tag=default_tag: && (_rebuild-bib target_image tag "iso" "disk_config/iso-kde.toml")
+rebuild-iso $target_image=("localhost/" + image_name) $tag=default_tag: (build target_image tag) (build-iso target_image tag)
 
 # Run a virtual machine with the specified image type and configuration
 _run-vm $target_image $tag $type $config:
@@ -415,7 +443,7 @@ run-vm-raw $target_image=("localhost/" + image_name) $tag=default_tag: && (_run-
 
 # Run a virtual machine from an ISO
 [group('Run Virtal Machine')]
-run-vm-iso $target_image=("localhost/" + image_name) $tag=default_tag: && (_run-vm target_image tag "iso" "disk_config/iso-kde.toml")
+run-vm-iso $target_image=("localhost/" + image_name) $tag=default_tag: && (_run-vm target_image tag "iso" "")
 
 # Run a virtual machine using systemd-vmspawn
 [group('Run Virtal Machine')]

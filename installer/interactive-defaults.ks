@@ -1,5 +1,7 @@
-[customizations.installer.kickstart]
-contents = '''
+# Defaults for the graphical installer. @PAYLOAD@ is filled in by the Containerfile:
+# the image is embedded in the ISO, and later updates come from the registry.
+bootc --source-imgref=containers-storage:@PAYLOAD@ --target-imgref=ghcr.io/joserenatovicente/bazzite-image:latest
+
 # LUKS is mandatory. No passphrase is stored here: Anaconda asks for it. There is
 # deliberately no clearpart, so existing data is only erased if the user says so.
 autopart --type=btrfs --encrypted --luks-version=luks2
@@ -16,14 +18,15 @@ require_luks() {
     fi
 }
 
-mounts=$(findmnt -Rnlvo TARGET,SOURCE /mnt/sysimage)
+mounts=$(findmnt -nlvo TARGET,SOURCE)
 root_checked=0
 while read -r target source; do
-    [[ "$source" == /dev/* ]] || continue
+    # Anaconda mounts the new system below /mnt/sysimage and /mnt/sysroot
+    [[ "$source" == /dev/* && "$target/" =~ ^/mnt/sys(image|root)/ ]] || continue
     case "$target" in
         # The bootloader has to read these before the disk is unlocked
-        /mnt/sysimage/boot | /mnt/sysimage/boot/*) continue ;;
-        /mnt/sysimage) root_checked=1 ;;
+        /mnt/sys*/boot | /mnt/sys*/boot/*) continue ;;
+        /mnt/sysimage | /mnt/sysroot) root_checked=1 ;;
     esac
     require_luks "$source" "$target"
 done <<<"$mounts"
@@ -42,19 +45,3 @@ done <<<"$swaps"
 %post --erroronfail
 bootc switch --mutate-in-place --enforce-container-sigpolicy --transport registry ghcr.io/joserenatovicente/bazzite-image:latest
 %end
-'''
-
-[customizations.installer.modules]
-enable = [
-  "org.fedoraproject.Anaconda.Modules.Storage",
-  "org.fedoraproject.Anaconda.Modules.Runtime",
-  "org.fedoraproject.Anaconda.Modules.Network",
-  "org.fedoraproject.Anaconda.Modules.Security",
-  "org.fedoraproject.Anaconda.Modules.Services",
-  "org.fedoraproject.Anaconda.Modules.Users",
-  "org.fedoraproject.Anaconda.Modules.Timezone"
-]
-
-disable = [
-  "org.fedoraproject.Anaconda.Modules.Subscription",
-]

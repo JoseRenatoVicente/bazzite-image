@@ -119,11 +119,15 @@ Requer `just`, `podman` e `jq`. Os valores padrão ficam em `image-template.env`
 
 ## Gerar a ISO
 
-Na aba Actions, abra [Build disk images](./.github/workflows/build-disk.yml) e clique
+Na aba Actions, abra [Build ISO](./.github/workflows/build-disk.yml) e clique
 em **Run workflow**. A ISO usa a imagem publicada e fica nos artefatos da execução ou,
 opcionalmente, em um bucket S3 configurado pelos segredos `S3_PROVIDER`,
 `S3_BUCKET_NAME`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_REGION` e
 `S3_ENDPOINT`. Para gerar localmente, use `just build` e depois `just build-iso`.
+
+O instalador fica em `installer/`: um ambiente Fedora com Anaconda que leva a imagem
+embutida. Antes de liberar a ISO, o workflow faz uma instalação completa em VM,
+confere o LUKS e inicia o sistema instalado.
 
 ### Criptografia obrigatória
 
