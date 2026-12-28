@@ -56,6 +56,14 @@ class ImageConfigTest(unittest.TestCase):
             self.assertLessEqual(set(config), {"kargs", "match-architectures"})
             self.assertTrue(all(" " not in karg for karg in config["kargs"]))
 
+    def test_shutdown_timeout_overrides_the_base(self):
+        # systemd applies drop-ins by file name; Bazzite uses timeout.conf
+        for manager in ("system", "user"):
+            path = ROOT / f"system_files/usr/lib/systemd/{manager}.conf.d"
+            files = [f for f in path.iterdir() if "TimeoutStopSec" in f.read_text()]
+            self.assertEqual(len(files), 1)
+            self.assertGreater(files[0].name, "timeout.conf")
+
 
 class InstallerEncryptionTest(unittest.TestCase):
     def setUp(self):
