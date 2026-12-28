@@ -33,7 +33,6 @@ REMOVE_PATTERNS=(
     # AMD ROCm / compute stack (Intel-only hardware)
     'rocm-*'
     amdsmi
-    hipcc
     # NVIDIA firmware (no NVIDIA GPU)
     nvidia-gpu-firmware
     # MariaDB server and KDE PIM database backend
@@ -53,8 +52,6 @@ REMOVE_PATTERNS=(
     steamdeck-dsp
     steamdeck-kde-presets
     # Bazzite handheld/Steam QoL tools
-    bpftune-gaming
-    gmodpatchtool
     cardwire-gui
     cardwire
     # Steam and the gaming-session stack (Terra gamescope build). Removing
@@ -122,28 +119,21 @@ REMOVE_PATTERNS=(
     # Steam Deck hardware support, unused 3D/Qt leftovers, misc tools
     jupiter-hw-support-btrfs
     embree
-    python3-pyside6
     sos
     words
     pinfo
     lrzsz
     # Wallpapers
     plasma-workspace-wallpapers
-    # Fcitx input-method stack (the desktop keyboard layout is configured by KDE)
-    'fcitx5*'
-    kcm-fcitx5
+    # Asian input-method libraries
     libchewing
     libhangul
-    libime
-    libime-data
     m17n-db
-    m17n-db-devel
     m17n-lib
     # sched-ext schedulers (Bazzite gaming CPU schedulers, unused)
     scx-scheds
     scx-tools
-    # KDE WebEngine stack (~300 MB): python3-pyside6 and fcitx5-chinese-addons,
-    # removed above, were the other requirers. signon-plugin-oauth2 stays:
+    # KDE WebEngine stack (~300 MB). signon-plugin-oauth2 stays:
     # plasma-desktop requires it directly. qt6-qtpositioning/qt6-qtwebsockets
     # also stay (plasma-workspace-libs / qcoro).
     qt6-qtwebengine
@@ -180,7 +170,6 @@ REMOVE_PATTERNS=(
     tailscale
     podman-tui
     guestfs-tools
-    makemkv
     glow
     gdb
     gdb-headless
@@ -192,8 +181,6 @@ REMOVE_PATTERNS=(
     # runtime. llvm-libs stays for Mesa.
     bcc
     bpftrace
-    clang21-libs
-    llvm21-libs
     # Keep the Intel OpenCL runtime and its compiler dependencies: the Core
     # Ultra GPU compute stack is enforced by INTEL_PACKAGES below.
     # Legacy Intel Media SDK (VAAPI and intel-vpl-gpu-rt stay for Meteor Lake)
@@ -263,7 +250,6 @@ REMOVE_PATTERNS=(
     openbios
     gnome-desktop3
     plasma-oxygen-qt6
-    plasma-oxygen-qt5
     lato-fonts
     adwaita-mono-fonts
     nerd-fonts
