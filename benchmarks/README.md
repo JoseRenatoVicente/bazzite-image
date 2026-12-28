@@ -38,6 +38,16 @@ A **rodada 1** é o mínimo para comparar um sistema. A **rodada 2** aprofunda o
 - **CPU-6:** importa muito neste notebook, porque o controle de temperatura e energia
   é diferente em cada sistema (Intel Dynamic Tuning no Windows, `thermald` no Linux, se ativo).
 
+### Memória
+
+| ID | Teste | Ferramenta | Medida | Melhor | Rodada |
+|---|---|---|---|---|---|
+| MEM-1 | Velocidade da memória | Intel MLC | GB/s | maior | 2 |
+| MEM-2 | Tempo de acesso, em repouso e sob carga | Intel MLC | ns | menor | 2 |
+
+O [Intel Memory Latency Checker](https://www.intel.com/content/www/us/en/developer/articles/tool/intelr-memory-latency-checker.html)
+existe para Windows e Linux. Espera-se quase empate; uma diferença grande indica problema de configuração.
+
 ### Navegador
 
 | ID | Teste | Ferramenta | Medida | Melhor | Rodada |
@@ -75,6 +85,7 @@ entre os sistemas com suporte a GPU e NPU. Se não funcionar, o resultado é reg
 | SSD-1 | Leitura e gravação sequencial | fio, blocos de 1 MiB | MB/s | maior | 2 |
 | SSD-2 | Leitura e gravação aleatória | fio, blocos de 4 KiB, fila 1 e 32 | IOPS e latência | maior; menor | 2 |
 | SSD-3 | Muitos arquivos pequenos | `git clone` local e `git status` | segundos | menor | 2 |
+| SSD-4 | Leitura e gravação ao mesmo tempo (50/50) | fio, blocos de 4 KiB e 64 KiB | IOPS e MB/s | maior | 2 |
 
 **Só valem se os dois sistemas estiverem no mesmo SSD.** Com o Linux em um SSD externo, não entram na comparação.
 O fio usa `direct=1`, com `windowsaio` no Windows e `io_uring` no Linux.
@@ -84,6 +95,7 @@ O fio usa `direct=1`, com `windowsaio` no Windows e `io_uring` no Linux.
 | ID | Teste | Ferramenta | Medida | Melhor | Rodada |
 |---|---|---|---|---|---|
 | NET-1 | Velocidade do Wi-Fi | iperf3 com outro PC ligado por cabo | Mbit/s | maior | 2 |
+| NET-2 | Resposta do Wi-Fi com a rede ocupada | `ping` ao outro PC durante o NET-1 | ms e % de perda | menor | 2 |
 
 Manter o mesmo lugar, a mesma rede e a mesma banda.
 
@@ -95,6 +107,7 @@ Manter o mesmo lugar, a mesma rede e a mesma banda.
 | BAT-2 | Vídeo local em tela cheia | 1 h, mesmo arquivo 1080p e mesmo player | watts | menor | 1 |
 | BAT-3 | Navegação | 1 h, mesma sequência automática de páginas | watts | menor | 2 |
 | BAT-4 | Suspenso | 8 h com a tampa fechada | % de bateria perdida | menor | 1 |
+| BAT-5 | Desempenho fora da tomada | CPU-1 e WEB-1 na bateria | % do valor na tomada | maior | 1 |
 
 Os watts saem da carga (mWh) no início e no fim: `powercfg /batteryreport` no Windows e
 `/sys/class/power_supply/BAT*/` no Linux. Um SSD externo também consome bateria: para comparar, deixe-o
@@ -107,6 +120,7 @@ conectado também no Windows, e mesmo assim trate o resultado como aproximado.
 | SIS-1 | Tempo para ligar | Vídeo da tela, do logo da Dell ao login, sem contar a digitação de senhas | segundos | menor | 2 |
 | SIS-2 | Memória em repouso | 5 min após o login | GB em uso | menor | 1 |
 | SIS-3 | Voltar da suspensão | Vídeo da tela, 10 vezes | segundos e falhas | menor | 2 |
+| SIS-4 | Resposta com o PC ocupado | WEB-1 durante a compilação do CPU-4 | % do valor sem carga | maior | 2 |
 
 **SIS-1** também depende do disco e só é comparável no mesmo SSD.
 **SIS-2** é informativo, porque cada sistema conta o cache de um jeito.
@@ -121,7 +135,7 @@ conectado também no Windows, e mesmo assim trate o resultado como aproximado.
 5. **Sistema como o usuário usa:** atualizado, com antivírus, criptografia de disco e proteções padrão ligados.
    Anotar o estado do BitLocker/LUKS e da Integridade de Memória do Windows.
 6. **Antes de medir:** reiniciar, esperar 10 min e pausar atualizações, indexação e sincronização. Mesmo ambiente e superfície.
-7. **Repetições:** 5 vezes, descartando a primeira e usando a mediana das outras 4. `CPU-6` e `BAT` rodam 2 vezes.
+7. **Repetições:** 5 vezes, descartando a primeira e usando a mediana das outras 4. `CPU-6` e `BAT-1` a `BAT-4` rodam 2 vezes.
    Se a variação passar de 5%, repetir.
 8. **Refazer a base** quando a BIOS, o Windows ou a versão de uma ferramenta mudar.
 
@@ -137,5 +151,12 @@ Acima de 100, a distro foi melhor que o Windows. Uma diferença menor que a vari
 O resumo traz uma média geométrica por categoria, sem nota única, porque ela esconderia, por exemplo,
 uma distro rápida que gasta mais bateria. Teste que não roda aparece como "não roda" e fica fora da média.
 
-Cada resultado registra: data, sistema e versão, kernel ou build, versão da BIOS e dos drivers de vídeo,
+Cada resultado registra: data, saúde e temperatura do SSD (`smartctl`), sistema e versão, kernel ou build, versão da BIOS e dos drivers de vídeo,
 disco usado, modo de energia, versão da ferramenta e todos os valores medidos, além da mediana.
+Números de série, nome do PC, IPs e endereços MAC não entram, porque o repositório é público.
+
+## Referência
+
+`MEM-1`, `MEM-2`, `SSD-4`, `NET-2`, o registro da saúde do SSD e o cuidado de ocultar dados da máquina foram inspirados no
+[lowendaff_bench](https://github.com/Lowendaff/lowendaff_bench). A ferramenta em si não é usada: ela só roda
+em Linux e é voltada a servidores, então não mede a base Windows.
