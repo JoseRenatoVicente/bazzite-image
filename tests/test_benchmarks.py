@@ -223,6 +223,7 @@ class Navegador(unittest.TestCase):
     def test_le_a_pontuacao(self):
         servidor = HTTPServer(("127.0.0.1", 0), PaginaFalsa)
         threading.Thread(target=servidor.serve_forever, daemon=True).start()
+        self.addCleanup(servidor.server_close)
         self.addCleanup(servidor.shutdown)
         ctx = testes.Contexto(
             ferramentas={"chrome": os.environ["BENCH_CHROME"]},

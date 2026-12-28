@@ -105,10 +105,14 @@ def medir_pagina(chrome, url, expressao, perfil, limite=1800, extras=()):
                 url.split("?")[0])), None)
             time.sleep(0.5)
         pagina = Pagina(alvo["webSocketDebuggerUrl"])
-        while time.monotonic() < fim:
-            if valor := pagina.avaliar(expressao):
-                return valor, versao
-            time.sleep(5)
+        try:
+            while time.monotonic() < fim:
+                if valor := pagina.avaliar(expressao):
+                    return valor, versao
+                time.sleep(5)
+        finally:
+            pagina.f.close()
+            pagina.s.close()
         raise RuntimeError("o teste do navegador passou do tempo limite")
     finally:
         processo.terminate()

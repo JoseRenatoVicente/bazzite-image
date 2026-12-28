@@ -19,6 +19,8 @@ from cdp import medir_pagina
 
 AQUI = Path(__file__).resolve().parent
 TRABALHO = AQUI / "trabalho"
+# O próprio Go baixa e confere esta versão, para que seja a mesma em todos os sistemas.
+VERSAO_GO = "go1.27.5"
 PROJETO_GO = "github.com/cli/cli/v2@v2.108.0"
 CENAS = ("monster", "junkshop", "classroom")
 SPEEDOMETER = "https://browserbench.org/Speedometer3.1/?startAutomatically"
@@ -130,7 +132,7 @@ def cpu3(ctx):
 def cpu4(ctx):
     go = ctx.comando("go")
     base = {k: v for k, v in os.environ.items() if not k.startswith(("CGO_", "GOFLAGS"))}
-    base |= {"GOTOOLCHAIN": "local", "GOWORK": "off"}
+    base |= {"GOTOOLCHAIN": VERSAO_GO, "GOWORK": "off"}
     versao = re.search(r"go(\d[\w.]*)", rodar([*go, "version"], env=base)[0])[1]
     modulo = json.loads(rodar([*go, "mod", "download", "-json", PROJETO_GO], env=base)[0])
     rodar([*go, "mod", "download"], env=base, cwd=modulo["Dir"])

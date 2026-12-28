@@ -201,6 +201,7 @@ Detalhes que importam:
 
 - **Condições:** o script recusa medir em máquina virtual, no modo de energia errado, com a tomada errada ou logo após ligar.
   `--ignorar-condicoes` mede mesmo assim, mas deixa o resultado fora da comparação.
+- **CPU-4:** qualquer Go recente serve. Ele baixa sozinho a versão exata do teste e o código do GitHub CLI.
 - **GPU-2 e BAT-2:** o vídeo de teste é criado em `trabalho/video.mp4` na primeira vez. Copie esse arquivo para os outros
   sistemas; o script confere se é o mesmo.
 - **CPU-6 no Windows:** para registrar temperatura, frequência e consumo, comece um registro em CSV no HWiNFO, em inglês,

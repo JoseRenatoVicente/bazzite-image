@@ -284,7 +284,7 @@ def coletar():
         ) or {}
         protecao = powershell(
             "Get-CimInstance -Namespace root/Microsoft/Windows/DeviceGuard Win32_DeviceGuard"
-            " | Select-Object @{n='s';e={@($_.SecurityServicesRunning)}}"
+            " | Select-Object @{n='s';e={$_.SecurityServicesRunning -join ','}}"
         )
         dados |= {
             "sistema_versao": " ".join(str(v) for v in (
@@ -296,7 +296,7 @@ def coletar():
             "cpu": (registro(r"HARDWARE\DESCRIPTION\System\CentralProcessor\0",
                              "ProcessorNameString") or "").strip(),
             "driver_video": f"{video.get('Name')} {video.get('DriverVersion')}",
-            "integridade_memoria": 2 in protecao["s"] if protecao else None,
+            "integridade_memoria": "2" in protecao["s"].split(",") if protecao else None,
         }
     else:
         cpu = re.search(r"^model name\s*:\s*(.+)$", ler("/proc/cpuinfo") or "", re.M)
