@@ -15,6 +15,7 @@ on:
     paths:
       - 'installer/**'
       - 'tests/install-iso.sh'
+      - 'tests/boot-vm.sh'
       - 'Justfile'
       - '.github/workflows/build-disk.yml'
 
@@ -62,7 +63,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            qemu-system-x86 ovmf xorriso cryptsetup-bin
+            qemu-system-x86 ovmf xorriso cryptsetup-bin dosfstools python3-virt-firmware
           tests/install-iso.sh output/bootiso/install.iso
 
       - name: Upload ISO to Job Artifacts

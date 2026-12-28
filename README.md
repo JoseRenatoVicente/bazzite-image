@@ -227,8 +227,46 @@ opcionalmente, em um bucket S3 configurado pelos segredos `S3_PROVIDER`,
 `S3_ENDPOINT`. Para gerar localmente, use `just build` e depois `just build-iso`.
 
 O instalador fica em `installer/`: um ambiente Fedora com Anaconda que leva a imagem
-embutida. Antes de liberar a ISO, o workflow faz uma instalação completa em VM,
-confere o LUKS e inicia o sistema instalado.
+embutida. Antes de liberar a ISO, o workflow instala em um disco USB de uma VM,
+confere o LUKS e que o disco interno não mudou, e inicia só pelo disco USB, com
+Secure Boot ligado.
+
+### Testar em um SSD externo, com o Windows no disco interno
+
+O sistema inteiro fica no SSD externo, incluindo `/boot` e a partição EFI. Você precisa de
+um pendrive para a ISO e de outro disco, de pelo menos 64 GB, que **será apagado**.
+
+1. **No Windows, guarde a chave de recuperação do BitLocker** fora do computador. Em
+   contas Microsoft, ela costuma estar em <https://account.microsoft.com/devices/recoverykey>.
+   Depois, suspenda a proteção em um PowerShell de administrador:
+   `Suspend-BitLocker -MountPoint "C:" -RebootCount 0`. Instalar muda a ordem de boot, e
+   o Windows pode pedir a chave por causa disso.
+2. Grave a ISO no pendrive, conecte o SSD externo e ligue o notebook com **F12** para
+   escolher o pendrive.
+3. No instalador, abra **Destino da instalação** e marque **só o SSD externo**. Confira
+   o modelo e o tamanho. Com mais de um disco, nenhum vem marcado. Se pedir espaço, apague
+   apenas partições do SSD externo.
+4. Defina a senha do LUKS e instale. O instalador recusa um layout sem criptografia ou com
+   as partições de boot em um disco diferente do sistema.
+5. No primeiro boot pelo SSD, uma tela azul (MokManager) pode aparecer. Escolha
+   **Enroll MOK**, **Continue**, **Yes**, digite `universalblue` e reinicie. Isso registra
+   a chave do kernel do Bazzite para o Secure Boot. O teclado ali é o americano.
+6. Volte ao Windows, confirme que ele inicia e reative a proteção:
+   `Resume-BitLocker -MountPoint "C:"`.
+
+Para escolher o sistema, use o F12. Com o SSD desconectado, o Windows inicia normalmente.
+A instalação põe o Bazzite em primeiro na ordem de boot; para voltar o Windows ao topo, mude
+a ordem na BIOS **antes** de reativar o BitLocker.
+
+- **Não é preciso desligar o Secure Boot.** Se o notebook recusar o pendrive ou o SSD, veja
+  na BIOS se a chave "Microsoft UEFI CA" está ativa. A Dell envia alguns Latitude com ela
+  [desativada](https://www.dell.com/support/kbdoc/en-us/000220666/latitude-xx40-and-latitude-5330-laptops-may-ship-with-the-uefi-ca-disabled).
+  O 5450 não está nessa lista. Mude isso só com o BitLocker suspenso.
+- **Não desconecte o SSD com o sistema ligado.** Prefira uma porta USB-C ou Thunderbolt.
+- **Benchmarks:** CPU, GPU e memória são comparáveis com o disco interno. Resultados de disco
+  e tempo de boot não são, porque dependem da conexão USB.
+- **Para passar ao SSD interno**, faça backup do Windows e instale de novo pela ISO. Marcar o
+  disco interno e liberar todo o espaço apaga o Windows.
 
 ### Criptografia obrigatória
 

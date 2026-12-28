@@ -11,6 +11,7 @@ RUN dnf5 install -qy \
     dracut-network \
     net-tools \
     grub2-efi-x64-cdboot \
+    mokutil \
     plymouth \
     default-fonts-core-sans \
     default-fonts-other-sans \
