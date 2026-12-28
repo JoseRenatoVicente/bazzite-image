@@ -424,7 +424,7 @@ spawn-vm rebuild="0" type="qcow2" ram="6G":
 
     set -euo pipefail
 
-    [ "{{ rebuild }}" -eq 1 ] && echo "Rebuilding the ISO" && just build-vm {{ rebuild }} {{ type }}
+    [ "{{ rebuild }}" -eq 1 ] && echo "Rebuilding the {{ type }} image" && just "rebuild-{{ type }}"
 
     systemd-vmspawn \
       -M "bootc-image" \
@@ -445,7 +445,7 @@ lint:
         exit 1
     fi
     # Run shellcheck on all Bash scripts
-    find . -iname "*.sh" -type f -exec shellcheck "{}" ';'
+    find . -iname "*.sh" -type f -exec shellcheck {} +
 
 # Runs shfmt on all Bash scripts
 format:
