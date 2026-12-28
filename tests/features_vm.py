@@ -11,8 +11,21 @@ from pathlib import Path
 
 WORK = Path(sys.argv[1])
 RESULT = WORK / "result.log"
-PIN_PROMPT = re.compile(r"TPM2 PIN|token PIN")
-KEY_PROMPT = re.compile(r"(passphrase|recovery key)[^\n]*:", re.I)
+PROMPT = re.compile(r"Please enter [^\r\n]*?(PIN|passphrase|recovery key)[^\r\n]*?:+")
+ESCAPE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
+
+
+def waiting_prompt(text):
+    """Which prompt is waiting for input. Plymouth draws it again for each key,
+    followed by asterisks, and those copies must not be answered."""
+    found = list(PROMPT.finditer(ESCAPE.sub("", text)))
+    if not found:
+        return None
+    last = found[-1]
+    rest = last.string[last.end():]
+    if "*" in rest:
+        return None
+    return "pin" if last.group(1) == "PIN" else "key"
 
 
 def credential(name, path):
@@ -59,28 +72,31 @@ def boot(name, pin, key, tpm="tpm", pin_limit=1, timeout=900):
                 guest = None
                 time.sleep(0.2)
         guest.settimeout(1)
-        end, pending = time.monotonic() + timeout, ""
+        end, pending, seen = time.monotonic() + timeout, "", None
+        answers = {"pin": pin, "key": key}
         while qemu.poll() is None:
             if time.monotonic() > end:
                 raise SystemExit(f"ERROR: {name}: timed out")
             try:
                 data = guest.recv(4096).decode(errors="replace")
+                sys.stdout.write(data)
+                sys.stdout.flush()
+                pending = (pending + data)[-4000:]
             except TimeoutError:
-                continue
+                pass
             except OSError:
                 break
-            sys.stdout.write(data)
-            sys.stdout.flush()
-            pending = (pending + data)[-2000:]
-            for kind, prompt, answer in (
-                ("pin", PIN_PROMPT, pin), ("key", KEY_PROMPT, key)
-            ):
-                if prompt.search(pending):
-                    time.sleep(1)
-                    guest.sendall(answer.encode() + b"\n")
-                    answered[kind] += 1
-                    pending = ""
-                    break
+            kind = waiting_prompt(pending)
+            if kind is None:
+                seen = None
+                continue
+            # Give a redraw in progress time to finish
+            seen = seen or time.monotonic()
+            if time.monotonic() - seen < 2:
+                continue
+            guest.sendall(answers[kind].encode() + b"\r")
+            answered[kind] += 1
+            pending, seen = "", None
             if answered["pin"] > pin_limit or answered["key"] > 3:
                 raise SystemExit(f"ERROR: {name}: too many prompts: {answered}")
         qemu.wait(60)
