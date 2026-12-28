@@ -1,0 +1,11 @@
+{
+  "7z": ["C:\\Program Files\\7-Zip\\7z.exe"],
+  "go": ["go"],
+  "ffmpeg": ["ffmpeg"],
+  "mpv": ["mpv"],
+  "chrome": ["C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"],
+  "blender-cli": ["C:\\bench\\benchmark-launcher-cli.exe"],
+  "gravitymark": ["C:\\Program Files\\GravityMark\\bin\\GravityMark.exe"],
+  "gravitymark-versao": "preencha com a versão instalada",
+  "blender-versao": "preencha com uma versão de: benchmark-launcher-cli blender list"
+}

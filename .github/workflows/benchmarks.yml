@@ -1,0 +1,50 @@
+---
+name: Test benchmark scripts
+on:
+  pull_request:
+    paths:
+      - 'benchmarks/**'
+      - 'tests/test_benchmarks.py'
+      - '.github/workflows/benchmarks.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            sistema: ci-linux
+            chrome: google-chrome
+          - os: windows-latest
+            sistema: windows
+            chrome: C:\Program Files\Google\Chrome\Application\chrome.exe
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Unit tests
+        env:
+          BENCH_CHROME: ${{ matrix.chrome }}
+        run: python -m unittest tests.test_benchmarks -v
+
+      - name: Read machine state
+        run: python benchmarks/bench.py ambiente
+
+      # O runner é uma VM: serve para provar que os testes rodam, não para medir.
+      - name: Run real tools
+        run: |
+          python benchmarks/bench.py rodar CPU-2 CPU-4 SIS-2 --sistema ${{ matrix.sistema }} \
+            --repeticoes 1 --ignorar-condicoes
+          python benchmarks/bench.py listar --sistema ${{ matrix.sistema }}

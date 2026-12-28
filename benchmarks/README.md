@@ -3,7 +3,7 @@
 Comparação de desempenho entre o Windows e várias distros Linux no mesmo notebook.
 **O Windows é sempre a base (100%)**, e cada distro é comparada com ele, nunca só com outra distro.
 
-Este arquivo define o que será medido. Ainda não há scripts nem resultados.
+A rodada 1 já tem scripts ([como rodar](#como-rodar-a-rodada-1)). Ainda não há resultados.
 
 **Máquina:** Dell Latitude 5450, Core Ultra 7 165U, GPU integrada Intel `8086:7d45` e NPU `8086:7d1d`.
 
@@ -37,7 +37,7 @@ A **rodada 1** é o mínimo para comparar um sistema. A **rodada 2** aprofunda o
   para que o trabalho seja idêntico. As dependências são baixadas antes.
 - **CPU-6:** importa muito neste notebook, porque o controle de temperatura e energia
   é diferente em cada sistema (Intel Dynamic Tuning no Windows, `thermald` no Linux, se ativo).
-  Frequência e consumo do processador vêm do HWiNFO no Windows e do `turbostat` no Linux.
+  Frequência e consumo do processador vêm do HWiNFO no Windows e dos sensores do kernel no Linux.
 
 ### Memória
 
@@ -141,11 +141,73 @@ conectado também no Windows, e mesmo assim trate o resultado como aproximado.
    Anotar o estado do BitLocker/LUKS e da Integridade de Memória do Windows.
 6. **Antes de medir:** reiniciar, esperar 10 min e pausar atualizações, indexação e sincronização. Mesmo ambiente e superfície.
 7. **Repetições:** 5 vezes, descartando a primeira e usando a mediana das outras 4. `CPU-6` e `BAT-1` a `BAT-4` rodam 2 vezes.
+   `SIS-2` é medido uma vez por inicialização, em 3 inicializações.
    Se a variação passar de 5%, repetir.
 8. **Refazer a base** quando a BIOS, o Windows ou a versão de uma ferramenta mudar.
 
 O Geekbench gratuito [salva os resultados on-line](https://geekbench.com/editions); o modo offline e a linha de
 comando exigem a versão Pro. No Blender Benchmark, [publicar é opcional](https://opendata.blender.org/about/).
+
+## Como rodar a rodada 1
+
+Um único script, `bench.py`, roda nos dois sistemas. Ele só precisa do Python 3.11 ou mais novo,
+**não instala programas e não muda configurações**.
+
+**1. Instale as ferramentas**, com a mesma versão em todos os sistemas: 7-Zip, Go, Google Chrome, FFmpeg com Quick Sync,
+mpv, [Blender Benchmark](https://opendata.blender.org/) (versão de linha de comando), GravityMark e Geekbench 7.
+Se o script não achar alguma, copie `ferramentas.exemplo.json` para `ferramentas.json` e ajuste os caminhos.
+As versões do Blender e do GravityMark são sempre informadas nesse arquivo.
+O Blender e as cenas precisam ser baixados antes:
+
+```bash
+benchmark-launcher-cli blender list
+benchmark-launcher-cli blender download VERSAO
+benchmark-launcher-cli scenes download --blender-version VERSAO monster junkshop classroom
+```
+
+**2. Confira o PC e rode os testes.** No Windows, use `--sistema windows`; no Linux, o nome da distro.
+
+```bash
+python bench.py ambiente                                  # o que será registrado
+python bench.py listar --sistema windows                  # o que já foi medido
+
+# Na tomada, no modo de desempenho máximo
+python bench.py rodar CPU-2 CPU-3 CPU-4 WEB-1 GPU-1 GPU-2 --sistema windows
+python bench.py rodar CPU-6 --sistema windows             # 20 min, rodar 2 vezes
+
+# Na bateria, no modo equilibrado
+python bench.py rodar BAT-5 --sistema windows
+python bench.py rodar BAT-1 --sistema windows             # 1 h, rodar 2 vezes
+python bench.py rodar BAT-2 --sistema windows             # 1 h, rodar 2 vezes
+python bench.py rodar BAT-4 --sistema windows             # antes e depois das 8 h suspenso
+
+python bench.py rodar SIS-2 --sistema windows             # 5 min após o login, em 3 inicializações
+```
+
+**3. Digite o Geekbench.** A linha de comando dele é paga, então rode pela janela e registre cada uma das 5 vezes:
+
+```bash
+python bench.py registrar CPU-1 um_nucleo=2400 varios_nucleos=11000 --versao 7.1.0 --sistema windows
+python bench.py registrar BAT-5 um_nucleo=2000 varios_nucleos=9000 --versao 7.1.0 --sistema windows
+```
+
+**4. Compare**, depois de medir uma distro:
+
+```bash
+python bench.py comparar --saida resultados/RESUMO.md
+```
+
+Detalhes que importam:
+
+- **Condições:** o script recusa medir em máquina virtual, no modo de energia errado, com a tomada errada ou logo após ligar.
+  `--ignorar-condicoes` mede mesmo assim, mas deixa o resultado fora da comparação.
+- **GPU-2 e BAT-2:** o vídeo de teste é criado em `trabalho/video.mp4` na primeira vez. Copie esse arquivo para os outros
+  sistemas; o script confere se é o mesmo.
+- **CPU-6 no Windows:** para registrar temperatura, frequência e consumo, comece um registro em CSV no HWiNFO, em inglês,
+  e use `--hwinfo ARQUIVO.csv`. No Linux a leitura é automática, e o consumo exige rodar com `sudo`.
+- **BAT-1 e BAT-2:** desative o bloqueio e o desligamento da tela antes de começar.
+- **Não funcionou?** `python bench.py nao-roda GPU-2 --motivo "sem AV1" --sistema fedora-kde`.
+- Os resultados ficam em `resultados/<sistema>/`, um arquivo por teste, para serem enviados ao repositório.
 
 ## Como ler o resultado
 
