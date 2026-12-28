@@ -177,6 +177,14 @@ class Resultados(unittest.TestCase):
         self.assertIn("versao diferente", texto)
         self.assertIn("falta medir", texto)
 
+    def test_disco_externo_gera_aviso(self):
+        externo = AMBIENTE | {"disco": {"modelo": "B", "conexao": "usb", "criptografado": True}}
+        for teste, metrica in (("BAT-1", "consumo"), ("CPU-2", "total")):
+            resultados.gravar("windows", teste, {metrica: [4.0] * 5}, dados())
+            resultados.gravar("externo", teste, {metrica: [4.0] * 5}, dados(ambiente=externo))
+        texto = resultados.comparar("externo")
+        self.assertEqual(texto.count("discos diferentes"), 1)
+
     def test_fora_das_regras_nao_entra(self):
         resultados.gravar("windows", "CPU-2", {"total": [100] * 5}, dados())
         resultados.gravar(

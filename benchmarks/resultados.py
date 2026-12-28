@@ -113,9 +113,9 @@ def avisos(base, outro):
     if a["disco"].get("modelo") != b["disco"].get("modelo"):
         if outro["teste"] == "CPU-4":
             lista.append("CPU-4 usou discos diferentes, o que pode afetar o tempo")
-        if outro["teste"].startswith("BAT") and "usb" in (
-                a["disco"].get("conexao"), b["disco"].get("conexao")):
-            lista.append("bateria aproximada: um dos sistemas usou disco externo")
+        # O BAT-5 mede desempenho, não consumo.
+        if outro["teste"] in ("BAT-1", "BAT-2", "BAT-4"):
+            lista.append("bateria aproximada: os sistemas usaram discos diferentes")
     if a["disco"].get("criptografado") != b["disco"].get("criptografado"):
         lista.append("só um dos sistemas estava com o disco criptografado")
     for r in (base, outro):

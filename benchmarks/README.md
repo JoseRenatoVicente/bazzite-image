@@ -18,6 +18,21 @@ A rodada 1 já tem scripts ([como rodar](#como-rodar-a-rodada-1)). Ainda não h�
 | Ubuntu LTS | Distro mais comum em notebooks certificados | Proposta |
 | CachyOS | Distro voltada a desempenho | Proposta |
 
+### Linux em SSD externo
+
+As distros são medidas primeiro em um SSD externo, com o Windows intacto no disco interno. Isso muda alguns testes:
+
+| Testes | O que muda |
+|---|---|
+| `SSD-1` a `SSD-5` e `SIS-1` | Ficam de fora até a distro estar no disco interno |
+| `CPU-4` e `SIS-6` | Entram com aviso, porque também usam o disco |
+| `BAT-1` a `BAT-4` e `SIS-3` | São aproximados: o SSD externo gasta bateria e pode atrapalhar a suspensão |
+| Os demais | Não dependem do disco e valem normalmente |
+
+Deixe o SSD externo conectado também nos testes de bateria do Windows, sempre na mesma porta.
+Use nomes separados para cada fase, como `bazzite-image-externo` e, depois da instalação definitiva, `bazzite-image`.
+Assim dá para ver o quanto o disco pesava.
+
 ## Lista de testes
 
 A **rodada 1** é o mínimo para comparar um sistema. A **rodada 2** aprofunda o resultado.
