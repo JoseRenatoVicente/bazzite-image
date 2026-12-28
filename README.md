@@ -43,8 +43,9 @@ As mudanças são aplicadas na imagem; o build não reconfigura o host.
 - Kernel, initramfs, argumentos de boot e módulos são os da base Bazzite, sem
   alterações. O kernel escolhe `i915` para a GPU e carrega `intel_vpu` para a NPU.
 - A webcam detectada no host é **USB/UVC**, não MIPI/IPU6, e não precisa do stack
-  `ipu6epmtl`. O Bazzite já fornece `v4l2loopback`, Bluetooth, impressão digital,
-  SMART, ZSA e zram.
+  `ipu6epmtl`. O Bazzite já fornece `v4l2loopback`, Bluetooth, SMART, ZSA e zram.
+- O leitor de impressão digital (Broadcom `0a5c:5865`) **não funciona**: o libfprint
+  não tem suporte a ele. A imagem não inclui drivers não oficiais.
 
 ### Hibernação: configuração local necessária
 
