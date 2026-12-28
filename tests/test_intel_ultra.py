@@ -16,9 +16,7 @@ class ImageDefaultsTest(unittest.TestCase):
         path = ROOT / "system_files/usr/lib/bootc/kargs.d/20-intel-meteor-lake.toml"
         config = tomllib.loads(path.read_text())
         self.assertEqual(config["match-architectures"], ["x86_64"])
-        self.assertEqual(
-            config["kargs"], ["i915.force_probe=7d45", "xe.force_probe=!7d45"]
-        )
+        self.assertEqual(config["kargs"], ["xe.force_probe=!7d45"])
 
     def test_compute_dependencies_are_not_removed(self):
         script = (ROOT / "build_files/build.sh").read_text()
@@ -51,6 +49,15 @@ class ImageDefaultsTest(unittest.TestCase):
         enabled = " ".join(modules).split()
         self.assertIn("ostree", enabled)
         self.assertIn("resume", enabled)
+
+
+    def test_sleep_hook_is_executable(self):
+        # systemd-sleep silently ignores hooks without the executable bit.
+        self.assertTrue(os.access(HOOK, os.X_OK))
+
+    def test_shipped_public_key_matches_the_signing_key(self):
+        shipped = ROOT / "system_files/etc/pki/containers/bazzite-image.pub"
+        self.assertEqual(shipped.read_bytes(), (ROOT / "cosign.pub").read_bytes())
 
 
 class InitramfsBuildTest(unittest.TestCase):

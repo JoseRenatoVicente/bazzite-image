@@ -24,10 +24,6 @@ dnf5 install -y --setopt=install_weak_deps=False "${INTEL_PACKAGES[@]}"
 rpm -q --quiet "${INTEL_PACKAGES[@]}" intel-opencl intel-level-zero \
     v4l2loopback kmod-v4l2loopback
 
-# system_files are copied before this script runs. The optional S4 workaround
-# must be executable for systemd-sleep, but is inert without the local opt-in.
-chmod 0755 /usr/lib/systemd/system-sleep/latitude-lpss-s4.sh
-
 # The exported Bazzite image has /root -> var/roothome without the /var target.
 # dracut needs that directory's metadata. Supply an empty build-only directory,
 # without replacing the symlink or shipping root's mutable home in the image.

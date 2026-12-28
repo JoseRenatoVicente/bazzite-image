@@ -1,0 +1,89 @@
+#!/bin/bash
+# Install IMAGE (from the current user's podman storage) to a disk image and boot
+# it with QEMU/UEFI. The checks are injected through systemd credentials, so the
+# tested image is exactly the one that gets published.
+set -euo pipefail
+
+image=$1
+work=$(mktemp -d -p "$PWD" _build_boot_vm.XXXXXX)
+trap 'sudo rm -rf "$work"' EXIT
+
+if ((UID != 0)); then
+    podman save "$image" | sudo podman load
+fi
+
+truncate -s 40G "$work/disk.raw"
+sudo podman run --rm --privileged --pid=host --pull=never \
+    --security-opt label=disable \
+    -v /dev:/dev \
+    -v /var/lib/containers:/var/lib/containers \
+    -v "$work:/output" \
+    "$image" \
+    bootc install to-disk --generic-image --via-loopback --skip-fetch-check \
+    --filesystem btrfs --karg console=tty0 --karg console=ttyS0,115200 \
+    /output/disk.raw
+
+cat >"$work/check.sh" <<'CHECK'
+exec >/dev/ttyS0 2>&1
+result=PASS
+check() {
+    if "$@" >/dev/null; then
+        echo "boot-test ok: $*"
+    else
+        echo "boot-test FAILED: $*"
+        result=FAIL
+    fi
+}
+echo
+uname -r
+systemctl --failed --no-legend --plain
+check bootc status
+check systemctl is-active display-manager.service
+check systemctl is-active NetworkManager.service
+check systemctl is-active podman.socket
+check systemctl is-active systemd-modules-load.service
+check grep -qw 'xe.force_probe=!7d45' /proc/cmdline
+check grep -qw intel_vpu /proc/modules
+# The rpmdb must be readable on the read-only deployment without root
+check runuser -u nobody -- rpm -q bash
+echo "boot-test result: $result"
+systemctl poweroff --no-block
+CHECK
+
+cat >"$work/check.service" <<'UNIT'
+[Unit]
+Description=Boot test
+DefaultDependencies=no
+After=graphical.target
+[Service]
+Type=oneshot
+ImportCredential=boot-test.script
+ExecStart=/bin/bash %d/boot-test.script
+UNIT
+
+cat >"$work/dropin.conf" <<'UNIT'
+[Unit]
+Wants=boot-test.service
+UNIT
+
+credential() {
+    printf 'type=11,value=io.systemd.credential.binary:%s=%s' "$1" "$(base64 -w0 "$2")"
+}
+
+cp /usr/share/OVMF/OVMF_VARS_4M.fd "$work/vars.fd"
+status=0
+sudo timeout 900 qemu-system-x86_64 \
+    -machine q35,accel=kvm -cpu host -smp 4 -m 6G \
+    -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
+    -drive "if=pflash,format=raw,file=$work/vars.fd" \
+    -drive "if=virtio,format=raw,file=$work/disk.raw" \
+    -nic user,model=virtio-net-pci -device virtio-vga -display none -no-reboot \
+    -smbios "$(credential boot-test.script "$work/check.sh")" \
+    -smbios "$(credential systemd.extra-unit.boot-test.service "$work/check.service")" \
+    -smbios "$(credential systemd.unit-dropin.graphical.target "$work/dropin.conf")" \
+    -serial stdio </dev/null | tee "$work/console.log" || status=$?
+
+if ! grep -q 'boot-test result: PASS' "$work/console.log"; then
+    echo "ERROR: the image did not pass the boot test (QEMU status $status)" >&2
+    exit 1
+fi

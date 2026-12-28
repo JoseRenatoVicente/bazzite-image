@@ -5,6 +5,26 @@ set -euox pipefail
 # Copy the contents of system_files/ of the git repo to /
 cp -avf "/ctx/system_files"/. /
 
+# Require our own signature when this image is pulled or updated. Merge into the
+# base policy so that the Universal Blue entries are preserved.
+python3 - <<'PY'
+import json
+from pathlib import Path
+
+path = Path("/etc/containers/policy.json")
+policy = json.loads(path.read_text())
+policy.setdefault("transports", {}).setdefault("docker", {})[
+    "ghcr.io/joserenatovicente/bazzite-image"
+] = [
+    {
+        "type": "sigstoreSigned",
+        "keyPath": "/etc/pki/containers/bazzite-image.pub",
+        "signedIdentity": {"type": "matchRepository"},
+    }
+]
+path.write_text(json.dumps(policy, indent=4) + "\n")
+PY
+
 ### Remove packages we don't use (reduces the size of the deployed system)
 
 # Patterns are expanded against the installed set, so a package that the base
@@ -257,11 +277,6 @@ REMOVE_PATTERNS=(
 
 # Matched by the patterns above but must stay
 KEEP_PACKAGES=(
-    # Backup/sync tools are explicitly required
-    rclone
-    restic
-    # Unowned Bazzite power-profile scripts call the Qt 4 qdbus command
-    qt
     qemu-system-x86
     qemu-system-x86-core
     edk2-ovmf
@@ -361,25 +376,9 @@ bash /ctx/intel-ultra.sh
 
 systemctl enable podman.socket
 
-### Keep Vulkan drivers for the Intel workstation and virtualization
+### Vulkan drivers for the Intel workstation and virtualization
 
-# Mesa bundles these drivers in one RPM, so remove the unused libraries and
-# their loader manifests together. Intel/HasVK, Lavapipe and VirtIO stay.
-UNUSED_VULKAN_DRIVERS=(
-    radeon
-    nouveau
-    panfrost
-    asahi
-    freedreno
-    powervr_mesa
-    broadcom
-)
-for driver in "${UNUSED_VULKAN_DRIVERS[@]}"; do
-    rm -f "/usr/lib64/libvulkan_${driver}.so" \
-        "/usr/share/vulkan/icd.d/${driver}_icd.x86_64.json"
-done
-
-# Fail the build if a base/package change removed a driver we still need.
+# Mesa ships every driver in one RPM; leave its files alone. Fail the build if a base/package change removed a driver we still need.
 for driver in intel lvp virtio; do
     if [[ ! -s "/usr/lib64/libvulkan_${driver}.so" || \
         ! -s "/usr/share/vulkan/icd.d/${driver}_icd.x86_64.json" ]]; then
@@ -411,13 +410,18 @@ if [ -d /usr/share/code/locales ]; then
     find /usr/share/code/locales -type f -name '*.pak' \
         ! -name 'en-*' ! -name 'pt-*' -delete
 fi
-# Package docs, man pages and wallpapers (licenses are kept)
-rm -rf /usr/share/doc /usr/share/man /usr/share/wallpapers
+# Package docs and wallpapers (licenses and man pages are kept)
+rm -rf /usr/share/doc /usr/share/wallpapers
 # Bundled Bazzite documentation (HTML copy + launcher, unowned by rpm)
 rm -rf /usr/share/ublue-os/docs
 rm -f /usr/share/applications/bazzite-documentation.desktop
 
 ### Cleanup
+
+# docker-ce is removed above, but its scriptlet leaves the group behind
+if grep -q '^docker:' /etc/group; then
+    groupdel docker
+fi
 
 # dnf leaves per-repo state (countme) in /var, which bootc lint flags
 rm -rf /var/lib/dnf/repos

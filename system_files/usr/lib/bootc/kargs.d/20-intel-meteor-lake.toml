@@ -1,4 +1,5 @@
-# Prefer i915 for Meteor Lake 7d45: the reference configuration experienced
-# VCS media-engine timeouts with xe during hardware video decoding.
+# i915 is already the kernel's default driver for Meteor Lake 7d45. Keep xe away
+# explicitly in case that default changes: the reference configuration had VCS
+# media-engine timeouts with xe during hardware video decoding.
 match-architectures = ["x86_64"]
-kargs = ["i915.force_probe=7d45", "xe.force_probe=!7d45"]
+kargs = ["xe.force_probe=!7d45"]
