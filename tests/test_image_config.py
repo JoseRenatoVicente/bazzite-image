@@ -2,7 +2,6 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
-import tomllib
 import unittest
 from xml.etree import ElementTree
 
@@ -59,8 +58,7 @@ class ImageConfigTest(unittest.TestCase):
 
 class InstallerEncryptionTest(unittest.TestCase):
     def setUp(self):
-        config = tomllib.loads((ROOT / "disk_config/iso-kde.toml").read_text())
-        self.kickstart = config["customizations"]["installer"]["kickstart"]["contents"]
+        self.kickstart = (ROOT / "installer/interactive-defaults.ks").read_text()
         section = self.kickstart.split("%pre-install", 1)[1].split("\n%end", 1)[0]
         self.script = section.split("\n", 1)[1]
 

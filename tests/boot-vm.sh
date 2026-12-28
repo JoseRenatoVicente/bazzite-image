@@ -1,30 +1,37 @@
 #!/bin/bash
-# Install IMAGE (from the current user's podman storage) to a disk image and boot
-# it with QEMU/UEFI. The checks are injected through systemd credentials, so the
-# tested image is exactly the one that gets published.
+# Boot an image with QEMU/UEFI. The argument is an image in the current user's
+# podman storage, which is first installed to a disk, or an installed raw disk
+# (set LUKS_PASSPHRASE if it is encrypted). The checks are injected through
+# systemd credentials, so nothing in the tested image is changed.
 set -euo pipefail
 
 image=$1
 work=$(mktemp -d -p "$PWD" _build_boot_vm.XXXXXX)
 trap 'sudo rm -rf "$work"' EXIT
 
-if ((UID != 0)); then
-    podman save "$image" | sudo podman load
+disk="$work/disk.raw"
+if [[ -f "$image" ]]; then
+    disk=$(realpath "$image")
+else
+    if ((UID != 0)); then
+        podman save "$image" | sudo podman load
+    fi
+
+    truncate -s 40G "$work/disk.raw"
+    sudo podman run --rm --privileged --pid=host --pull=never \
+        --security-opt label=disable \
+        -v /dev:/dev \
+        -v /var/lib/containers:/var/lib/containers \
+        -v "$work:/output" \
+        "$image" \
+        bootc install to-disk --generic-image --via-loopback --skip-fetch-check \
+        --filesystem btrfs --karg console=tty0 --karg console=ttyS0,115200 \
+        /output/disk.raw
 fi
 
-truncate -s 40G "$work/disk.raw"
-sudo podman run --rm --privileged --pid=host --pull=never \
-    --security-opt label=disable \
-    -v /dev:/dev \
-    -v /var/lib/containers:/var/lib/containers \
-    -v "$work:/output" \
-    "$image" \
-    bootc install to-disk --generic-image --via-loopback --skip-fetch-check \
-    --filesystem btrfs --karg console=tty0 --karg console=ttyS0,115200 \
-    /output/disk.raw
-
 cat >"$work/check.sh" <<'CHECK'
-exec >/dev/ttyS0 2>&1
+# Not ttyS0: the login prompt takes that one over and hangs up its other users
+exec >/dev/ttyS1 2>&1
 result=PASS
 check() {
     if "$@" >/dev/null; then
@@ -72,6 +79,11 @@ check grep -E '[+]DNSOverTLS' <(resolvectl dnsovertls; resolvectl status)
 check systemctl is-active chronyd.service
 check grep -F ntp.br <(chronyc -N sources)
 check grep -E 'cloned-mac-address=stable' <(NetworkManager --print-config)
+# For information only: these depend on the network of the build machine
+echo "DNS over TLS lookup:"
+timeout 20 resolvectl query quad9.net
+echo "NTS sources:"
+chronyc -N authdata
 echo "boot-test result: $result"
 systemctl poweroff --no-block
 CHECK
@@ -101,19 +113,25 @@ credential() {
 }
 
 cp /usr/share/OVMF/OVMF_VARS_4M.fd "$work/vars.fd"
+extra=()
+if [[ -n "${LUKS_PASSPHRASE:-}" ]]; then
+    extra+=(-smbios "type=11,value=io.systemd.credential:cryptsetup.passphrase=$LUKS_PASSPHRASE")
+fi
 status=0
 sudo timeout 900 qemu-system-x86_64 \
     -machine q35,accel=kvm -cpu host -smp 4 -m 6G \
     -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
     -drive "if=pflash,format=raw,file=$work/vars.fd" \
-    -drive "if=virtio,format=raw,file=$work/disk.raw" \
+    -drive "if=virtio,format=raw,file=$disk" \
     -nic user,model=virtio-net-pci -device virtio-vga -display none \
     -smbios "$(credential boot-test.script "$work/check.sh")" \
     -smbios "$(credential systemd.extra-unit.boot-test.service "$work/check.service")" \
     -smbios "$(credential systemd.unit-dropin.graphical.target "$work/dropin.conf")" \
-    -serial stdio </dev/null | tee "$work/console.log" || status=$?
+    "${extra[@]}" -serial stdio -serial "file:$work/result.log" </dev/null || status=$?
 
-if ! grep -q 'boot-test result: PASS' "$work/console.log"; then
+echo
+sudo cat "$work/result.log"
+if ! sudo grep -q 'boot-test result: PASS' "$work/result.log"; then
     echo "ERROR: the image did not pass the boot test (QEMU status $status)" >&2
     exit 1
 fi

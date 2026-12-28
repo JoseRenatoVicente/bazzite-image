@@ -44,8 +44,9 @@ As mudanças são aplicadas na imagem; o build não reconfigura o host.
   argumentos de boot e bloqueios de módulos de [segurança](#segurança). O kernel escolhe
   `i915` para a GPU e carrega `intel_vpu` para a NPU.
 - A webcam detectada no host é **USB/UVC**, não MIPI/IPU6, e não precisa do stack
-  `ipu6epmtl`. O Bazzite já fornece `v4l2loopback`, Bluetooth, impressão digital,
-  SMART, ZSA e zram.
+  `ipu6epmtl`. O Bazzite já fornece `v4l2loopback`, Bluetooth, SMART, ZSA e zram.
+- O leitor de impressão digital (Broadcom `0a5c:5865`) **não funciona**: o libfprint
+  não tem suporte a ele. A imagem não inclui drivers não oficiais.
 
 ### Hibernação: configuração local necessária
 
@@ -156,11 +157,15 @@ Requer `just`, `podman` e `jq`. Os valores padrão ficam em `image-template.env`
 
 ## Gerar a ISO
 
-Na aba Actions, abra [Build disk images](./.github/workflows/build-disk.yml) e clique
+Na aba Actions, abra [Build ISO](./.github/workflows/build-disk.yml) e clique
 em **Run workflow**. A ISO usa a imagem publicada e fica nos artefatos da execução ou,
 opcionalmente, em um bucket S3 configurado pelos segredos `S3_PROVIDER`,
 `S3_BUCKET_NAME`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_REGION` e
 `S3_ENDPOINT`. Para gerar localmente, use `just build` e depois `just build-iso`.
+
+O instalador fica em `installer/`: um ambiente Fedora com Anaconda que leva a imagem
+embutida. Antes de liberar a ISO, o workflow faz uma instalação completa em VM,
+confere o LUKS e inicia o sistema instalado.
 
 ### Criptografia obrigatória
 
