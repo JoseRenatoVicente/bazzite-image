@@ -48,7 +48,7 @@ jobs:
       - name: Lint shell scripts
         run: just lint
 
-      - name: Test hardware defaults and sleep hook
+      - name: Test image configuration
         run: python3 -m unittest discover -s tests -v
 
       - name: Image Name

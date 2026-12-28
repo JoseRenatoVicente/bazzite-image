@@ -42,8 +42,8 @@ check systemctl is-active display-manager.service
 check systemctl is-active NetworkManager.service
 check systemctl is-active podman.socket
 check systemctl is-active systemd-modules-load.service
-check grep -qw 'xe.force_probe=!7d45' /proc/cmdline
-check grep -qw intel_vpu /proc/modules
+# Hibernation needs the base initramfs to be able to resume
+check grep -x resume <(lsinitrd --mod "/usr/lib/modules/$(uname -r)/initramfs.img")
 # The rpmdb must be readable on the read-only deployment without root
 check runuser -u nobody -- rpm -q bash
 echo "boot-test result: $result"

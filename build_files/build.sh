@@ -195,7 +195,7 @@ REMOVE_PATTERNS=(
     clang21-libs
     llvm21-libs
     # Keep the Intel OpenCL runtime and its compiler dependencies: the Core
-    # Ultra GPU compute stack is enforced by intel-ultra.sh below.
+    # Ultra GPU compute stack is enforced by INTEL_PACKAGES below.
     # Legacy Intel Media SDK (VAAPI and intel-vpl-gpu-rt stay for Meteor Lake)
     intel-mediasdk
     # Kernel headers (gcc stays: perl -> perl-ExtUtils-CBuilder requires it)
@@ -294,28 +294,19 @@ dnf5 install -y glibc-langpack-en glibc-langpack-pt
 
 to_remove=()
 for pattern in "${REMOVE_PATTERNS[@]}"; do
-    if ! rpm -qa --qf '%{NAME}\n' "$pattern" 2>/dev/null | grep -c . > /dev/null; then
-        # grep -c (not -q!) so grep drains the whole rpm output stream: the
-        # early exit of "grep -q" SIGPIPEs rpm and, under "pipefail", makes
-        # every pattern with several matches warn spuriously even when the
-        # NEVRA loop below matches just fine.
+    # Full NEVRA: multilib packages exist in two arches under the same NAME, and
+    # rpm -e (used for the fail-closed test below) refuses ambiguous names.
+    mapfile -t matches < <(rpm -qa --qf '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}\n' "$pattern")
+    if [ "${#matches[@]}" -eq 0 ]; then
         echo "WARNING: no installed package matches '$pattern', skipping"
         continue
     fi
-    # Emit full NEVRA: multilib packages exist in two arches under the same
-    # NAME, and rpm -e (used for the fail-closed test below) refuses ambiguous
-    # name-only specs.
-    while IFS= read -r nevra; do
-        [[ -z "$nevra" ]] && continue
-        keep=0
+    for nevra in "${matches[@]}"; do
         for k in "${KEEP_PACKAGES[@]}"; do
-            [[ "$nevra" == "$k"-* ]] && keep=1
+            [[ "$nevra" == "$k"-* ]] && continue 2
         done
-        if ((keep)); then
-            continue
-        fi
         to_remove+=("$nevra")
-    done < <(rpm -qa --qf '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}\n' "$pattern" 2>/dev/null | sort -u)
+    done
 done
 
 # Multilib i686: with Steam gone nothing hard-requires 32-bit packages,
@@ -363,7 +354,24 @@ rpm -q --quiet rclone restic
 
 ### Intel Core Ultra / Meteor Lake hardware support
 
-bash /ctx/intel-ultra.sh
+# Graphics (VA-API, oneVPL, OpenCL/Level Zero), NPU runtime and firmware
+INTEL_PACKAGES=(
+    microcode_ctl
+    intel-gpu-firmware
+    intel-npu-firmware
+    intel-audio-firmware
+    alsa-sof-firmware
+    libva-intel-media-driver
+    libva-utils
+    libvpl
+    intel-vpl-gpu-rt
+    intel-compute-runtime
+    clinfo
+    intel-npu-driver
+)
+dnf5 install -y --setopt=install_weak_deps=False "${INTEL_PACKAGES[@]}"
+rpm -q --quiet "${INTEL_PACKAGES[@]}" intel-opencl intel-level-zero \
+    v4l2loopback kmod-v4l2loopback
 
 # Use a COPR Example:
 #
@@ -378,7 +386,8 @@ systemctl enable podman.socket
 
 ### Vulkan drivers for the Intel workstation and virtualization
 
-# Mesa ships every driver in one RPM; leave its files alone. Fail the build if a base/package change removed a driver we still need.
+# Mesa ships every driver in one RPM; leave its files alone. Fail the build if a
+# base or package change removed a driver we still need.
 for driver in intel lvp virtio; do
     if [[ ! -s "/usr/lib64/libvulkan_${driver}.so" || \
         ! -s "/usr/share/vulkan/icd.d/${driver}_icd.x86_64.json" ]]; then
@@ -386,35 +395,6 @@ for driver in intel lvp virtio; do
         exit 1
     fi
 done
-
-### Trim files that are not worth their size (pt_BR/en only)
-
-# Translations other than en/pt. Not packaged separately, so rpm -V will report
-# them missing; that is expected.
-find /usr/share/locale -mindepth 1 -maxdepth 1 -type d \
-    ! -name 'en*' ! -name 'pt*' -exec rm -rf {} +
-# Emoji dictionaries for other languages (harmless: the dicts are data files)
-# The dict dir disappears together with ibus; guard it so errexit isn't tripped
-if [ -d /usr/share/ibus/dicts ]; then
-    find /usr/share/ibus/dicts -type f -name 'emoji-*.dict' \
-        ! -name 'emoji-en*' ! -name 'emoji-pt*' -delete
-fi
-# Qt translations (.qm): English is the source language, pt is kept
-for d in /usr/share/qt6/translations /usr/share/qt5/translations; do
-    if [ -d "$d" ]; then
-        find "$d" -type f -name '*.qm' ! -name '*pt*' -delete
-    fi
-done
-# VS Code UI locales other than en/pt (Electron .pak files)
-if [ -d /usr/share/code/locales ]; then
-    find /usr/share/code/locales -type f -name '*.pak' \
-        ! -name 'en-*' ! -name 'pt-*' -delete
-fi
-# Package docs and wallpapers (licenses and man pages are kept)
-rm -rf /usr/share/doc /usr/share/wallpapers
-# Bundled Bazzite documentation (HTML copy + launcher, unowned by rpm)
-rm -rf /usr/share/ublue-os/docs
-rm -f /usr/share/applications/bazzite-documentation.desktop
 
 ### Cleanup
 
@@ -428,21 +408,3 @@ rm -rf /var/lib/dnf/repos
 # Same for the runtime-only state the dnf and selinux-policy transactions
 # left behind in /run during this build
 rm -rf /run/dnf /run/selinux-policy
-
-# Big dnf transactions leave a huge sqlite WAL (~100+ MB) in the rpmdb.
-# Flush it, then switch to DELETE journaling so RPM queries work on a read-only
-# deployment without needing to create WAL/shared-memory files alongside it.
-python3 - <<'PY'
-import sqlite3
-
-db = sqlite3.connect("file:/usr/share/rpm/rpmdb.sqlite?mode=rw", uri=True)
-try:
-    checkpoint = db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
-    if checkpoint[0] != 0:
-        raise RuntimeError("RPM database WAL checkpoint is busy")
-    mode = db.execute("PRAGMA journal_mode=DELETE").fetchone()[0]
-    if mode.lower() != "delete":
-        raise RuntimeError(f"Unexpected RPM database journal mode: {mode}")
-finally:
-    db.close()
-PY
