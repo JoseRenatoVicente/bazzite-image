@@ -66,7 +66,8 @@ while IFS='=' read -r key value; do
     key=${key// /}
     [[ -n "$key" && "$key" != \#* && "$key" != *'*'* ]] || continue
     check is "${value# }" sysctl -n "$key"
-done </usr/lib/sysctl.d/90-bazzite-image-hardening.conf
+done < <(cat /usr/lib/sysctl.d/90-bazzite-image-hardening.conf \
+    /etc/sysctl.d/90-bazzite-image-memory.conf)
 for karg in init_on_alloc=1 init_on_free=1 slab_nomerge vsyscall=none iommu.strict=1; do
     check grep -w -- "$karg" /proc/cmdline
 done
@@ -79,6 +80,16 @@ check grep -E '[+]DNSOverTLS' <(resolvectl dnsovertls; resolvectl status)
 check systemctl is-active chronyd.service
 check grep -F ntp.br <(chronyc -N sources)
 check grep -E 'cloned-mac-address=stable' <(NetworkManager --print-config)
+# Performance. intel_lpmd and the CPU boost need the real processor, so the VM can
+# only show that the service is enabled.
+check grep -F '[madvise]' /sys/kernel/mm/transparent_hugepage/enabled
+check grep -F '[defer]' /sys/kernel/mm/transparent_hugepage/defrag
+check grep -x 0 /sys/kernel/mm/transparent_hugepage/khugepaged/defrag
+check is 5s systemctl show -P DefaultTimeoutStopUSec
+check is DefaultTimeoutStopSec=5s bash -c \
+    'systemd-analyze cat-config systemd/user.conf | grep ^DefaultTimeoutStopSec= | tail -n 1'
+check is enabled systemctl is-enabled intel_lpmd.service
+echo "thermald: $(systemctl is-enabled thermald.service 2>&1)"
 # For information only: these depend on the network of the build machine
 echo "DNS over TLS lookup:"
 timeout 20 resolvectl query quad9.net

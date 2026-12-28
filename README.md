@@ -122,6 +122,26 @@ sudo systemctl restart systemd-resolved
 Para reativar, apague o link e reinicie o serviço. Contêineres do Podman consultam o
 DNS diretamente, sem criptografia.
 
+## Desempenho
+
+Ajustes inspirados no [Omarchy](https://github.com/omacom/omarchy). O ganho ainda não
+foi medido neste notebook.
+
+| Ajuste | O que muda no uso | Como desfazer |
+| --- | --- | --- |
+| Perfil Meteor Lake do `intel-lpmd` ativo nos modos Equilibrado e Economia | A preferência de energia do processador acompanha a carga, no lugar do valor fixo do TuneD. No modo Desempenho nada muda | `sudo systemctl disable --now intel_lpmd.service` |
+| Frequência sobe logo após leituras de disco ou rede | Resposta mais rápida, com possível gasto extra de bateria | `sudo ln -s /dev/null /etc/tmpfiles.d/90-bazzite-image-performance.conf` e reinicie (desfaz também as páginas grandes) |
+| Páginas grandes de memória só para programas que pedem | Menos memória desperdiçada e menos pausas | Mesmo comando acima |
+| Recuperação de memória antecipada e gravação em disco em lotes menores | Menos travadas com a RAM quase cheia. No modo Desempenho, o TuneD usa os próprios limites de gravação | Apague `/etc/sysctl.d/90-bazzite-image-memory.conf` e reinicie |
+| Espera de 5 s ao desligar (15 s no Bazzite) | Programas e contêineres que demorarem mais são encerrados à força | Arquivo `zzz-local.conf` com `[Manager]` e `DefaultTimeoutStopSec=15s` em `/etc/systemd/system.conf.d/` e `/etc/systemd/user.conf.d/` |
+
+Para conferir no notebook:
+
+```bash
+systemctl status intel_lpmd thermald
+cat /sys/devices/system/cpu/intel_pstate/hwp_dynamic_boost   # 1
+```
+
 ## Como o build funciona
 
 - `Containerfile` usa a tag `stable` do Bazzite DX, sem digest fixo. O build diário

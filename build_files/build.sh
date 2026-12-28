@@ -354,10 +354,26 @@ INTEL_PACKAGES=(
     intel-compute-runtime
     clinfo
     intel-npu-driver
+    intel-lpmd
 )
 dnf5 install -y --setopt=install_weak_deps=False "${INTEL_PACKAGES[@]}"
 rpm -q --quiet "${INTEL_PACKAGES[@]}" intel-opencl intel-level-zero \
     v4l2loopback kmod-v4l2loopback
+
+# intel-lpmd adjusts the CPU energy preference to the current workload, but its
+# Meteor Lake profile ships turned off (-1). Set it to automatic (0) in the
+# balanced and power saver modes. The build fails if the profile changes shape.
+lpmd_profile=/etc/intel_lpmd/intel_lpmd_config_F6_M170.xml
+sed -i -E 's#<(BalancedDef|PowersaverDef)>-1</#<\1>0</#' "$lpmd_profile"
+for setting in Mode:-1 PerformanceDef:-1 BalancedDef:0 PowersaverDef:0 WLTProxyEnable:1; do
+    grep -qF "<${setting%%:*}>${setting#*:}</${setting%%:*}>" "$lpmd_profile"
+done
+# A profile for a specific TDP would be used instead of the one above
+if compgen -G '/etc/intel_lpmd/intel_lpmd_config_F6_M170_T*.xml'; then
+    echo "ERROR: intel-lpmd has a new Meteor Lake profile to configure" >&2
+    exit 1
+fi
+systemctl enable intel_lpmd.service
 
 # Use a COPR Example:
 #
