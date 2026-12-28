@@ -1,0 +1,47 @@
+# Installer environment for the ISO (Anaconda on Fedora). Based on
+# https://github.com/osbuild/image-builder/blob/main/doc/20-advanced/20-bootc/10-isos.md
+# Build it with "just build-iso".
+FROM quay.io/fedora/fedora-bootc:45
+
+RUN dnf5 install -qy \
+    anaconda \
+    anaconda-install-img-deps \
+    anaconda-dracut \
+    dracut-config-generic \
+    dracut-network \
+    net-tools \
+    grub2-efi-x64-cdboot \
+    plymouth \
+    default-fonts-core-sans \
+    default-fonts-other-sans \
+    xorrisofs \
+    squashfs-tools \
+    jq && \
+    dnf5 clean all
+
+RUN mkdir -p /boot/efi && cp -ra /usr/lib/efi/*/*/EFI /boot/efi
+
+COPY iso.yaml /usr/lib/image-builder/bootc/iso.yaml
+
+# The steps below are normally done by lorax
+RUN echo "install:x:0:0:root:/root:/usr/libexec/anaconda/run-anaconda" >> /etc/passwd && \
+    echo "install::14438:0:99999:7:::" >> /etc/shadow && \
+    passwd -d root && \
+    mv /usr/share/anaconda/list-harddrives-stub /usr/bin/list-harddrives && \
+    mv /etc/yum.repos.d /etc/anaconda.repos.d && \
+    ln -sf /usr/lib/systemd/system/anaconda.target /etc/systemd/system/default.target && \
+    rm /usr/lib/systemd/system-generators/systemd-gpt-auto-generator && \
+    ln -s /usr/lib/systemd/system/anaconda-shell@.service /usr/lib/systemd/system/autovt@.service && \
+    mkdir -p /usr/lib/systemd/logind.conf.d && \
+    printf '[Login]\nReserveVT=2\n' > /usr/lib/systemd/logind.conf.d/anaconda-shell.conf
+
+RUN mkdir -p "$(realpath -m /root)" && \
+    kernel=$(kernel-install list --json pretty | jq -r '.[] | select(.has_kernel == true) | .version') && \
+    DRACUT_NO_XATTR=1 dracut --force --zstd --reproducible --no-hostonly --add anaconda \
+        "/usr/lib/modules/${kernel}/initramfs.img" "${kernel}"
+
+# The payload must match --bootc-installer-payload-ref when the ISO is built
+ARG PAYLOAD
+COPY interactive-defaults.ks /usr/share/anaconda/interactive-defaults.ks
+RUN test -n "${PAYLOAD}" && \
+    sed -i "/^bootc /s|@PAYLOAD@|${PAYLOAD}|" /usr/share/anaconda/interactive-defaults.ks

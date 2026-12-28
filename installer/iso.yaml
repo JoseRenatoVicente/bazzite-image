@@ -1,0 +1,7 @@
+label: "Bazzite-Image"
+grub2:
+  timeout: 5
+  entries:
+    - name: "Instalar bazzite-image"
+      linux: ${kernelpath} ${root} inst.graphical
+      initrd: ${initrdpath}

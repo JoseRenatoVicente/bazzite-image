@@ -3,17 +3,10 @@ FROM scratch AS ctx
 COPY build_files /
 COPY system_files /system_files
 
-# Base Image
-FROM ghcr.io/ublue-os/bazzite-dx:stable@sha256:de4056153b3ff1cbce7c76cdbf65f32ff7d149b83c2c7a30f36cb33690d2a7ba
-## Other possible base images include:
-# FROM ghcr.io/ublue-os/bazzite:testing
-# FROM ghcr.io/ublue-os/aurora:stable
-# FROM ghcr.io/ublue-os/bluefin-nvidia-open:stable
-# 
-# ... and so on, here are more base images
-# Universal Blue Images: https://github.com/orgs/ublue-os/packages
-# Fedora base image: quay.io/fedora/fedora-bootc:44
-# CentOS base images: quay.io/centos-bootc/centos-bootc:stream10
+# Base image. The tag is deliberately not pinned to a digest: the daily build
+# must pick up kernel, desktop and security updates. A base that no longer fits
+# our changes fails the build or the boot test, so it never gets published.
+FROM ghcr.io/ublue-os/bazzite-dx:stable
 
 ### [IM]MUTABLE /opt
 ## Some bootable images, like Fedora, have /opt symlinked to /var/opt, in order to

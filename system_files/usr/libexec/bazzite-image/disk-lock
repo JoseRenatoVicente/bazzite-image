@@ -1,0 +1,126 @@
+#!/bin/bash
+# Tie the encrypted root disk to this computer's TPM. The disk password becomes
+# the TPM PIN, a recovery key is created, and the plain password slot is removed,
+# so a copied or removed disk cannot be opened with the password alone.
+set -euo pipefail
+umask 077
+
+# Without the token plugins, systemd-cryptsetup asks for the recovery key after
+# five wrong PINs instead of asking for the PIN forever.
+KARGS=(
+    rd.luks.options=tpm2-device=auto
+    systemd.setenv=SYSTEMD_CRYPTSETUP_USE_TOKEN_MODULE=0
+)
+
+die() {
+    echo "ERRO: $*" >&2
+    exit 1
+}
+
+ask() {
+    local answer
+    read -rsp "$1" answer || die "resposta não recebida."
+    echo >&2
+    printf -v "$2" '%s' "$answer"
+}
+
+slots() {
+    systemd-cryptenroll "$dev" | awk -v type="$1" '$2 == type { n++ } END { print n + 0 }'
+}
+
+# Slots without a token: the password, or the recovery key as plain text
+opens() {
+    printf '%s' "$1" | cryptsetup open --test-passphrase \
+        --key-file=- "$dev" 2>/dev/null
+}
+
+opens_with_tpm() {
+    printf '%s' "$1" | cryptsetup open --test-passphrase --token-only \
+        --token-type systemd-tpm2 "$dev" >/dev/null 2>&1
+}
+
+credential() {
+    printf '%s' "$2" >"$CREDENTIALS_DIRECTORY/cryptenroll.$1"
+}
+
+enable() {
+    local password recovery typed
+    [[ -c /dev/tpmrm0 ]] || die "nenhum TPM 2.0 encontrado. Ative-o na BIOS."
+    [[ "$(grep -o 'rd\.luks\.uuid=' /proc/cmdline | wc -l)" == 1 ]] ||
+        die "só há suporte a um único disco criptografado aberto no boot."
+    [[ "$(slots tpm2)" == 0 ]] || die "o disco já usa o TPM. Rode 'disable' antes."
+    [[ "$(slots recovery)" == 0 ]] ||
+        die "já existe uma chave de recuperação. Remova-a com: systemd-cryptenroll --wipe-slot=recovery $dev"
+
+    ask "Senha atual do disco: " password
+    opens "$password" || die "senha incorreta. Nada foi alterado."
+    credential passphrase "$password"
+    credential new-tpm2-pin "$password"
+
+    # Until the end, any failure returns the disk to how it was
+    trap 'systemd-cryptenroll --wipe-slot=tpm2,recovery "$dev" >&2 || true; cleanup' EXIT
+    recovery=$(systemd-cryptenroll --recovery-key "$dev" 2>/dev/null)
+    opens "$recovery" || die "a chave de recuperação não abre o disco."
+    echo
+    echo "CHAVE DE RECUPERAÇÃO: $recovery"
+    echo
+    echo "Guarde-a fora deste computador. Ela é a única forma de abrir o disco se o"
+    echo "TPM for apagado, a placa-mãe for trocada ou a senha for esquecida."
+    read -rp "Depois de guardá-la, digite o último grupo de letras: " typed ||
+        die "resposta não recebida."
+    [[ "$typed" == "${recovery##*-}" ]] || die "não confere. Nada foi alterado."
+
+    # No PCRs: a firmware or Secure Boot update must not lock the owner out. The
+    # PIN is what protects the key, and the TPM limits how fast it can be guessed.
+    systemd-cryptenroll --tpm2-device=auto --tpm2-pcrs= --tpm2-with-pin=yes "$dev"
+    opens_with_tpm "$password" || die "o TPM não abriu o disco."
+    rpm-ostree kargs "${KARGS[@]/#/--append-if-missing=}"
+
+    trap cleanup EXIT
+    systemd-cryptenroll --wipe-slot=password "$dev"
+    echo "Pronto. A senha continua a mesma, mas só funciona neste computador. Reinicie."
+}
+
+disable() {
+    local secret password repeat
+    [[ "$(slots tpm2)" != 0 ]] || die "o disco não usa o TPM."
+    ask "Senha do disco ou chave de recuperação: " secret
+    if opens "$secret"; then
+        credential passphrase "$secret"
+        ask "Nova senha do disco: " password
+        ask "Repita a nova senha: " repeat
+        [[ -n "$password" && "$password" == "$repeat" ]] || die "as senhas não conferem."
+        credential new-passphrase "$password"
+        systemd-cryptenroll --password "$dev"
+    else
+        opens_with_tpm "$secret" || die "não abre o disco. Nada foi alterado."
+        password=$secret
+        credential tpm2-pin "$password"
+        credential new-passphrase "$password"
+        systemd-cryptenroll --password --unlock-tpm2-device=auto "$dev"
+    fi
+    opens "$password" || die "a senha nova não abre o disco. O TPM continua ativo."
+    systemd-cryptenroll --wipe-slot=tpm2,recovery "$dev"
+    rpm-ostree kargs "${KARGS[@]/#/--delete-if-present=}"
+    echo "Pronto. O disco volta a abrir só com a senha, e a chave de recuperação não vale mais."
+}
+
+cleanup() {
+    rm -rf "$CREDENTIALS_DIRECTORY"
+}
+
+((UID == 0)) || die "execute como root."
+# /sysroot is the real root filesystem: / is a read-only image on top of it
+root=$(findmnt -nvo SOURCE /sysroot)
+dev=$(lsblk -nsrpo NAME,FSTYPE "$root" | awk '$2 == "crypto_LUKS" { print $1; exit }')
+[[ -n "$dev" ]] || die "o disco do sistema não é criptografado."
+cryptsetup isLuks --type luks2 "$dev" || die "o disco não usa LUKS2."
+CREDENTIALS_DIRECTORY=$(mktemp -d -p /run disk-lock.XXXXXX)
+export CREDENTIALS_DIRECTORY
+trap cleanup EXIT
+
+case "${1:-}" in
+enable | disable) "$1" ;;
+status) systemd-cryptenroll "$dev" ;;
+*) die "uso: disk-lock enable|disable|status" ;;
+esac

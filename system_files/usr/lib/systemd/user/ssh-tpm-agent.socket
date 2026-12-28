@@ -1,0 +1,10 @@
+# Off by default: "ujust ssh-tpm-key enable" turns it on
+[Unit]
+Description=SSH agent for keys stored in the TPM
+
+[Socket]
+ListenStream=%t/ssh-tpm-agent.sock
+SocketMode=0600
+
+[Install]
+WantedBy=sockets.target

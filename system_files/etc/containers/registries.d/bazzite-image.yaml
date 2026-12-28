@@ -1,0 +1,3 @@
+docker:
+  ghcr.io/joserenatovicente/bazzite-image:
+    use-sigstore-attachments: true
