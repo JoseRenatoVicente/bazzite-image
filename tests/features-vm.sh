@@ -20,11 +20,13 @@ if ((UID != 0)) && ! sudo podman image exists "$image"; then
 fi
 
 echo "== Install to an encrypted disk"
+# --generic-image also installs GRUB for BIOS, which needs the 1M partition
 truncate -s 45G "$work/disk.raw"
 sfdisk --quiet "$work/disk.raw" <<'PARTITIONS'
 label: gpt
 size=512M, type=uefi
 size=2G, type=linux
+size=1M, type=21686148-6449-6E6F-744E-656564454649
 type=linux
 PARTITIONS
 loop=$(sudo losetup --find --show --partscan "$work/disk.raw")
@@ -32,8 +34,8 @@ sudo udevadm settle
 sudo mkfs.vfat "${loop}p1" >/dev/null
 sudo mkfs.ext4 -q "${loop}p2"
 printf old-password | sudo cryptsetup luksFormat --batch-mode --type luks2 \
-    --pbkdf-memory 262144 --key-file=- "${loop}p3"
-printf old-password | sudo cryptsetup open --key-file=- "${loop}p3" features-root
+    --pbkdf-memory 262144 --key-file=- "${loop}p4"
+printf old-password | sudo cryptsetup open --key-file=- "${loop}p4" features-root
 sudo mkfs.btrfs -q /dev/mapper/features-root
 mkdir "$work/mnt"
 sudo mount /dev/mapper/features-root "$work/mnt"
@@ -41,7 +43,7 @@ sudo mkdir "$work/mnt/boot"
 sudo mount "${loop}p2" "$work/mnt/boot"
 sudo mkdir "$work/mnt/boot/efi"
 sudo mount "${loop}p1" "$work/mnt/boot/efi"
-luks=$(sudo blkid -s UUID -o value "${loop}p3")
+luks=$(sudo blkid -s UUID -o value "${loop}p4")
 root=$(sudo blkid -s UUID -o value /dev/mapper/features-root)
 boot=$(sudo blkid -s UUID -o value "${loop}p2")
 sudo podman run --rm --privileged --pid=host --pull=never \
