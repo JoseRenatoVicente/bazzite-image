@@ -30,7 +30,8 @@ else
 fi
 
 cat >"$work/check.sh" <<'CHECK'
-exec >/dev/ttyS0 2>&1
+# Not ttyS0: the login prompt takes that one over and hangs up its other users
+exec >/dev/ttyS1 2>&1
 result=PASS
 check() {
     if "$@" >/dev/null; then
@@ -98,9 +99,11 @@ sudo timeout 900 qemu-system-x86_64 \
     -smbios "$(credential boot-test.script "$work/check.sh")" \
     -smbios "$(credential systemd.extra-unit.boot-test.service "$work/check.service")" \
     -smbios "$(credential systemd.unit-dropin.graphical.target "$work/dropin.conf")" \
-    "${extra[@]}" -serial stdio </dev/null | tee "$work/console.log" || status=$?
+    "${extra[@]}" -serial stdio -serial "file:$work/result.log" </dev/null || status=$?
 
-if ! grep -q 'boot-test result: PASS' "$work/console.log"; then
+echo
+sudo cat "$work/result.log"
+if ! sudo grep -q 'boot-test result: PASS' "$work/result.log"; then
     echo "ERROR: the image did not pass the boot test (QEMU status $status)" >&2
     exit 1
 fi
