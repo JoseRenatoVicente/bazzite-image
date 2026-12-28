@@ -31,12 +31,13 @@ A **rodada 1** é o mínimo para comparar um sistema. A **rodada 2** aprofunda o
 | CPU-3 | Renderizar em 3D | Blender Benchmark, CPU | amostras/min | maior | 1 |
 | CPU-4 | Compilar um projeto real | Go, [GitHub CLI](https://github.com/cli/cli) | segundos | menor | 1 |
 | CPU-5 | Converter vídeo por software | FFmpeg, x264 e SVT-AV1 | quadros/s | maior | 2 |
-| CPU-6 | Carga contínua por 20 min | Blender em repetição | % mantida do início ao fim, °C | maior % | 1 |
+| CPU-6 | Carga contínua por 20 min | Blender em repetição | % mantida do início ao fim, °C, GHz e watts | maior % | 1 |
 
 - **CPU-4:** os dois sistemas compilam para o mesmo destino (`GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -a`),
   para que o trabalho seja idêntico. As dependências são baixadas antes.
 - **CPU-6:** importa muito neste notebook, porque o controle de temperatura e energia
   é diferente em cada sistema (Intel Dynamic Tuning no Windows, `thermald` no Linux, se ativo).
+  Frequência e consumo do processador vêm do HWiNFO no Windows e do `turbostat` no Linux.
 
 ### Memória
 
@@ -86,6 +87,7 @@ entre os sistemas com suporte a GPU e NPU. Se não funcionar, o resultado é reg
 | SSD-2 | Leitura e gravação aleatória | fio, blocos de 4 KiB, fila 1 e 32 | IOPS e latência | maior; menor | 2 |
 | SSD-3 | Muitos arquivos pequenos | `git clone` local e `git status` | segundos | menor | 2 |
 | SSD-4 | Leitura e gravação ao mesmo tempo (50/50) | fio, blocos de 4 KiB e 64 KiB | IOPS e MB/s | maior | 2 |
+| SSD-5 | Banco de dados com gravações pequenas | SQLite, modo WAL com `synchronous=FULL` | transações/s | maior | 2 |
 
 **Só valem se os dois sistemas estiverem no mesmo SSD.** Com o Linux em um SSD externo, não entram na comparação.
 O fio usa `direct=1`, com `windowsaio` no Windows e `io_uring` no Linux.
@@ -121,9 +123,12 @@ conectado também no Windows, e mesmo assim trate o resultado como aproximado.
 | SIS-2 | Memória em repouso | 5 min após o login | GB em uso | menor | 1 |
 | SIS-3 | Voltar da suspensão | Vídeo da tela, 10 vezes | segundos e falhas | menor | 2 |
 | SIS-4 | Resposta com o PC ocupado | WEB-1 durante a compilação do CPU-4 | % do valor sem carga | maior | 2 |
+| SIS-5 | Criar processos e alternar entre eles | Programa pequeno em Go, o mesmo código nos dois | processos/s e µs por troca | maior; menor | 2 |
+| SIS-6 | Resposta com a memória quase cheia | WEB-1 com 90% da RAM ocupada por dados de compressão mista | % do valor sem carga | maior | 2 |
 
 **SIS-1** também depende do disco e só é comparável no mesmo SSD.
 **SIS-2** é informativo, porque cada sistema conta o cache de um jeito.
+**SIS-6** compara a memória comprimida do Windows com o zram ou o swap de cada distro.
 
 ## Regras para a comparação ser justa
 
@@ -160,3 +165,7 @@ Números de série, nome do PC, IPs e endereços MAC não entram, porque o repos
 `MEM-1`, `MEM-2`, `SSD-4`, `NET-2`, o registro da saúde do SSD e o cuidado de ocultar dados da máquina foram inspirados no
 [lowendaff_bench](https://github.com/Lowendaff/lowendaff_bench). A ferramenta em si não é usada: ela só roda
 em Linux e é voltada a servidores, então não mede a base Windows.
+
+`SSD-5`, `SIS-5`, `SIS-6` e o registro de frequência e consumo no `CPU-6` foram inspirados no
+[cbench](https://github.com/mvaisakh/cbench), que mede partes internas do kernel Linux, exige root e também não roda no
+Windows. Aqui, cada ideia vira um teste que roda nos dois sistemas.
