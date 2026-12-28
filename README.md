@@ -48,7 +48,8 @@ As mudanças são aplicadas na imagem; o build não reconfigura o host.
 
 ### Hibernação: configuração local necessária
 
-A imagem fornece `HibernateMode=shutdown`, `HibernateDelaySec=30min`, mas **não muda automaticamente a ação da tampa**. No host
+A imagem fornece `HibernateMode=shutdown` e `HibernateDelaySec=30min`, mas
+**não muda automaticamente a ação da tampa**. No host
 inspecionado, o destino de resume ainda não estava configurado. Primeiro configure
 swap persistente e retomada seguindo o [guia de swap do Bazzite](https://docs.bazzite.gg/Advanced/swapfile/),
 verifique as restrições de Secure Boot/lockdown e teste a hibernação manualmente.
@@ -115,10 +116,24 @@ Requer `just`, `podman` e `jq`. Os valores padrão ficam em `image-template.env`
 | `python3 -m unittest discover -s tests -v` | Testes unitários, sem tocar no hardware |
 | `tests/boot-vm.sh localhost/bazzite-image:latest` | Teste de boot (requer KVM, QEMU, OVMF e root) |
 
-## ISO e discos
+## Gerar a ISO
 
-O workflow [Build disk images](./.github/workflows/build-disk.yml) gera um qcow2 e um
-instalador ISO a partir da imagem publicada. Execute-o pela aba Actions. O resultado
-fica nos artefatos da execução ou, opcionalmente, em um bucket S3 configurado pelos
-segredos `S3_PROVIDER`, `S3_BUCKET_NAME`, `S3_ACCESS_KEY_ID`,
-`S3_SECRET_ACCESS_KEY`, `S3_REGION` e `S3_ENDPOINT`.
+Na aba Actions, abra [Build disk images](./.github/workflows/build-disk.yml) e clique
+em **Run workflow**. A ISO usa a imagem publicada e fica nos artefatos da execução ou,
+opcionalmente, em um bucket S3 configurado pelos segredos `S3_PROVIDER`,
+`S3_BUCKET_NAME`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_REGION` e
+`S3_ENDPOINT`. Para gerar localmente, use `just build` e depois `just build-iso`.
+
+### Criptografia obrigatória
+
+A ISO já seleciona LUKS2 e pede a senha durante a instalação. A senha nunca fica
+gravada na ISO. Se outro particionamento deixar a raiz, outra partição de dados ou o
+swap sem criptografia, a instalação é interrompida antes de copiar o sistema. Só
+`/boot` e a partição EFI ficam abertas, porque o boot precisa delas. Em máquinas com
+mais de um disco, confira quais estão selecionados.
+
+- **qcow2 e raw** não passam pelo instalador e não são criptografados. Use-os só para
+  testes locais em VM.
+- **Sistemas já instalados** não mudam: `bootc switch` e `bootc upgrade` não alteram
+  partições. Confira com `lsblk -o NAME,TYPE,MOUNTPOINTS`: a raiz deve estar em um item
+  do tipo `crypt`. Se não estiver, faça backup e reinstale pela ISO.

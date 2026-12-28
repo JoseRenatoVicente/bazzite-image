@@ -13,7 +13,6 @@ on:
     branches:
       - main
     paths:
-      - 'disk_config/disk.toml'
       - 'disk_config/iso-kde.toml'
       - '.github/workflows/build-disk.yml'
 
@@ -34,7 +33,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        disk-type: ["qcow2", "anaconda-iso"]
+        # Only the installer: it enforces LUKS. A prebuilt disk image cannot have a
+        # per-machine passphrase; use "just build-qcow2" for local VM tests.
+        disk-type: ["anaconda-iso"]
     permissions:
       contents: read
       packages: read
@@ -66,7 +67,7 @@ jobs:
         uses: osbuild/bootc-image-builder-action@028e4d28330efe546229eb9cb52aee78174d2347 # main
         with:
           builder-image: ${{ env.BIB_IMAGE }}
-          config-file: ${{ matrix.disk-type == 'anaconda-iso' && './disk_config/iso-kde.toml' || './disk_config/disk.toml' }}
+          config-file: ./disk_config/iso-kde.toml
           image: ${{ env.IMAGE_REGISTRY }}/${{ env.IMAGE_NAME }}:${{ env.DEFAULT_TAG }}
           chown: ${{ env.USER_UID }}:${{ env.USER_GID }}
           types: ${{ matrix.disk-type }}
