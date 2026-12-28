@@ -112,6 +112,13 @@ jobs:
           sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf
           tests/boot-vm.sh "localhost/${IMAGE_NAME}:${DEFAULT_TAG}"
 
+      - name: Test disk lock and hibernation in a VM
+        timeout-minutes: 60
+        run: |
+          sudo apt-get install -y --no-install-recommends \
+            swtpm swtpm-tools cryptsetup-bin btrfs-progs dosfstools
+          tests/features-vm.sh "localhost/${IMAGE_NAME}:${DEFAULT_TAG}"
+
       - name: Generate Build Tags
         id: gen-build-tags
         run: |
