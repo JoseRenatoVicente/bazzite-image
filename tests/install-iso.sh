@@ -96,6 +96,11 @@ rm "$work/plain.raw"
 echo "== The default layout must be encrypted"
 install encrypted 2400
 grep -q 'Secure Boot key enrollment requested' "$work/encrypted.log"
+# The disk can boot even if the installer stopped halfway through its last steps
+if grep -q 'The installer will now terminate' "$work/encrypted.log"; then
+    echo "ERROR: the installer stopped with an error" >&2
+    exit 1
+fi
 loop=$(sudo losetup --find --show --partscan "$work/encrypted.raw")
 sudo udevadm settle
 lsblk -o NAME,FSTYPE,SIZE "$loop"
@@ -108,6 +113,10 @@ default=$(sudo find "$work/mnt/ostree/deploy" -mindepth 7 -maxdepth 7 \
     -path '*/etc/systemd/system/default.target' -printf '%l\n')
 echo "Default target: $default"
 [[ "$default" == */graphical.target ]]
+origin=$(sudo find "$work/mnt/ostree/deploy" -mindepth 3 -maxdepth 3 -name '*.origin' \
+    -exec cat {} +)
+echo "$origin"
+grep -q '^container-image-reference=ostree-image-signed:.*ghcr.io/' <<<"$origin"
 key=$(sudo find "$work/mnt/ostree/deploy" -mindepth 8 -maxdepth 8 \
     -path '*.0/etc/pki/akmods/certs/akmods-ublue.der')
 sudo openssl x509 -inform der -in "$key" -out "$work/mok.pem"

@@ -93,5 +93,13 @@ echo "$message" >/dev/console
 %post --erroronfail
 # Anaconda picks text mode when it finds no login manager in the RPM database
 systemctl set-default graphical.target
-bootc switch --mutate-in-place --enforce-container-sigpolicy --transport registry ghcr.io/joserenatovicente/bazzite-image:latest
+%end
+
+# Require the image's signature for updates. bootc looks for the deployment in
+# /sysroot, which Anaconda does not mount for bootc installations.
+%post --nochroot --erroronfail --interpreter=/bin/bash
+set -euo pipefail
+mount --bind /mnt/sysimage /mnt/sysroot/sysroot
+trap 'umount /mnt/sysroot/sysroot' EXIT
+chroot /mnt/sysroot bootc switch --mutate-in-place --enforce-container-sigpolicy --transport registry ghcr.io/joserenatovicente/bazzite-image:latest
 %end
