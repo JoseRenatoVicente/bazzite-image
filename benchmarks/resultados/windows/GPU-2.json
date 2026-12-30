@@ -1,0 +1,61 @@
+{
+  "teste": "GPU-2",
+  "sistema": "windows",
+  "unidade": "quadros/s",
+  "medido_em": "2026-12-30T03:20:22-0300",
+  "ferramenta": "FFmpeg",
+  "versao": "9.1",
+  "parametros": {
+    "video_sha256": "ec16dd1ad85e3328fd79fcd08ea3211029da8712dda8743d40e143e9dfdd6865",
+    "voltas": 5
+  },
+  "condicoes_ignoradas": [],
+  "ambiente": {
+    "so": "windows",
+    "arquitetura": "AMD64",
+    "maquina_virtual": false,
+    "na_tomada": true,
+    "bateria_pct": 80,
+    "modo_energia": "desempenho",
+    "carga_fundo_pct": 6.3,
+    "minutos_ligado": 222,
+    "disco": {
+      "modelo": "2550 Micron 512GB",
+      "conexao": "nvme",
+      "criptografado": true
+    },
+    "sistema_versao": "Windows 24H2 26100.10251",
+    "modelo": "Latitude 5450",
+    "bios": "1.27.1",
+    "cpu": "Intel(R) Core(TM) Ultra 7 165U",
+    "driver_video": "Intel(R) Graphics 32.0.101.8991",
+    "integridade_memoria": true
+  },
+  "detalhes": {
+    "falha_hevc": "] Task finished with error: Invalid argument\n[vost#0:0/hevc_qsv @ 000001bed0065040] Terminating thread with error: Invalid argument\n[out#0/null @ 000001becdada000] Nothing was written into output file, because at least one of its streams received no packets.\nframe=    0 fps=0.0 q=0.0 Lsize=       0KiB time=N/A bitrate=N/A speed=N/A elapsed=0:00:00.05    \nbench: maxrss=171320KiB\nConversion failed!\n"
+  },
+  "metricas": {
+    "h264": {
+      "valores": [
+        445.87,
+        374.687,
+        424.041,
+        430.142,
+        418.299
+      ],
+      "mediana": 421.17,
+      "variacao_pct": 13.2
+    },
+    "av1": {
+      "valores": [
+        432.506,
+        420.282,
+        413.153,
+        410.95,
+        416.419
+      ],
+      "mediana": 414.786,
+      "variacao_pct": 2.2
+    }
+  }
+}

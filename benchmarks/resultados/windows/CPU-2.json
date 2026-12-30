@@ -1,0 +1,67 @@
+{
+  "teste": "CPU-2",
+  "sistema": "windows",
+  "unidade": "MIPS",
+  "medido_em": "2026-12-30T00:21:50-0300",
+  "ferramenta": "7-Zip",
+  "versao": "26.06",
+  "parametros": {},
+  "condicoes_ignoradas": [],
+  "ambiente": {
+    "so": "windows",
+    "arquitetura": "AMD64",
+    "maquina_virtual": false,
+    "na_tomada": true,
+    "bateria_pct": 80,
+    "modo_energia": "desempenho",
+    "carga_fundo_pct": 6.7,
+    "minutos_ligado": 46,
+    "disco": {
+      "modelo": "2550 Micron 512GB",
+      "conexao": "nvme",
+      "criptografado": true
+    },
+    "sistema_versao": "Windows 24H2 26100.10251",
+    "modelo": "Latitude 5450",
+    "bios": "1.27.1",
+    "cpu": "Intel(R) Core(TM) Ultra 7 165U",
+    "driver_video": "Intel(R) Graphics 32.0.101.8991",
+    "integridade_memoria": true
+  },
+  "detalhes": {},
+  "metricas": {
+    "compactar": {
+      "valores": [
+        26108,
+        27834,
+        28691,
+        27810,
+        28125
+      ],
+      "mediana": 27979.5,
+      "variacao_pct": 3.1
+    },
+    "descompactar": {
+      "valores": [
+        30607,
+        29935,
+        29882,
+        31034,
+        30420
+      ],
+      "mediana": 30177.5,
+      "variacao_pct": 3.8
+    },
+    "total": {
+      "valores": [
+        28357,
+        28885,
+        29287,
+        29422,
+        29273
+      ],
+      "mediana": 29280.0,
+      "variacao_pct": 1.8
+    }
+  }
+}
