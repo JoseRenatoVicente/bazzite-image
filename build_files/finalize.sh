@@ -43,7 +43,8 @@ chmod 0600 "/usr/lib/modules/$kernel/initramfs.img"
 find /var -mindepth 1 -maxdepth 1 ! -name cache ! -name log -exec rm -rf {} +
 mkdir -p /var/tmp
 chmod 1777 /var/tmp
-rm -rf /run/dnf /run/selinux-policy /boot/* /boot/.[!.]*
+rm -rf /run/dnf /run/selinux-policy
+find /boot -mindepth 1 -delete
 
 # rpm-ostree compares against this copy of the package database, which still
 # describes the base: https://github.com/coreos/rpm-ostree/issues/4554
