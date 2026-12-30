@@ -42,6 +42,7 @@ lang pt_BR.UTF-8
 keyboard br
 timezone America/Sao_Paulo
 rootpw --lock
+user --name=tester --groups=wheel --password=boot-test --plaintext
 firstboot --disable
 ignoredisk --only-use=sda
 zerombr
@@ -120,6 +121,21 @@ grep -q '^container-image-reference=ostree-image-signed:.*ghcr.io/' <<<"$origin"
 key=$(sudo find "$work/mnt/ostree/deploy" -mindepth 8 -maxdepth 8 \
     -path '*.0/etc/pki/akmods/certs/akmods-ublue.der')
 sudo openssl x509 -inform der -in "$key" -out "$work/mok.pem"
+# Wrong SELinux labels on these stop rpm-ostreed and the KDE wallet
+check_label() {
+    local label
+    label=$(sudo getfattr --only-values -n security.selinux "$1" | tr -d '\0')
+    echo "$1: $label"
+    [[ "$label" == *":$2:"* ]]
+}
+etc=$(sudo find "$work/mnt/ostree/deploy" -mindepth 4 -maxdepth 4 -path '*.0/etc')
+check_label "$etc/passwd" passwd_file_t
+check_label "$etc/shadow" shadow_t
+sudo umount "$work/mnt"
+# The home directories can be in their own subvolume, so look from the top
+sudo mount -o ro,subvolid=5 /dev/mapper/boot-test-root "$work/mnt"
+home=$(sudo find "$work/mnt" -maxdepth 6 -type d -name tester -path '*home/*')
+check_label "$home" user_home_dir_t
 sudo umount "$work/mnt"
 sudo cryptsetup close boot-test-root
 sudo losetup -d "$loop"

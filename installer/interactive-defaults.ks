@@ -95,6 +95,16 @@ echo "$message" >/dev/console
 systemctl set-default graphical.target
 %end
 
+# Anaconda leaves wrong SELinux labels on what it writes (accounts, hostname, time
+# zone and home directories), and then rpm-ostreed does not start. Apply the labels
+# of the installed system's own policy. setfiles, unlike restorecon, does not
+# depend on the SELinux state of the installer.
+%post --erroronfail --interpreter=/bin/bash
+set -euo pipefail
+setfiles -F -v /etc/selinux/targeted/contexts/files/file_contexts \
+    /etc /var/home /var/roothome | tee /dev/console
+%end
+
 # Require the image's signature for updates. bootc looks for the deployment in
 # /sysroot, which Anaconda does not mount for bootc installations.
 %post --nochroot --erroronfail --interpreter=/bin/bash
