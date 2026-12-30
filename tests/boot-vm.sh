@@ -49,6 +49,7 @@ systemctl --failed --no-legend --plain | while read -r unit _; do
     journalctl -b -u "$unit" --no-pager -n 15
 done
 check bootc status
+check rpm-ostree status
 check systemctl is-active display-manager.service
 check systemctl is-active NetworkManager.service
 check systemctl is-active podman.socket

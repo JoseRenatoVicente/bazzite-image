@@ -174,6 +174,17 @@ ostree-rechunk $target_image=image_name $tag=default_tag:
 
     GRAPHROOT="$(podman info --format '{{ '{{.Store.GraphRoot}}' }}')"
 
+    # Chunking from a rootfs drops the image labels, so pass them on. Without
+    # org.opencontainers.image.version, installed systems record a null version
+    # and bootloader-update.service fails to read it.
+    LABEL_ARGS=()
+    while IFS= read -r label; do
+        LABEL_ARGS+=(--label "${label}")
+    done < <(podman image inspect "${target_image}:${tag}" | jq -r '.[0].Config.Labels // {}
+        | to_entries[]
+        | select(.key | test("^(ostree\\.|containers\\.bootc$)") | not)
+        | "\(.key)=\(.value)"')
+
     podman run --rm --pull=never --privileged \
       --mount=type=image,src="${target_image}:${tag}",target=/rpm-ostree \
       --mount=type=bind,src=${GRAPHROOT},target=/run/host-container-storage,rw \
@@ -184,6 +195,7 @@ ostree-rechunk $target_image=image_name $tag=default_tag:
       --max-layers 127 \
       --format-version=2 \
       --bootc \
+      "${LABEL_ARGS[@]}" \
       --rootfs /rpm-ostree \
       --output "containers-storage:[overlay@/run/host-container-storage+/run/rpm-ostree-storage]localhost/${target_image}:${tag}"
 
