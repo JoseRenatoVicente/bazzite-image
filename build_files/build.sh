@@ -2,273 +2,139 @@
 
 set -euox pipefail
 
-# Copy the contents of system_files/ of the git repo to /
-cp -avf "/ctx/system_files"/. /
-
-# Require our own signature when this image is pulled or updated. Merge into the
-# base policy so that the Universal Blue entries are preserved.
-python3 - <<'PY'
-import json
-from pathlib import Path
-
-path = Path("/etc/containers/policy.json")
-policy = json.loads(path.read_text())
-policy.setdefault("transports", {}).setdefault("docker", {})[
-    "ghcr.io/joserenatovicente/bazzite-image"
-] = [
-    {
-        "type": "sigstoreSigned",
-        "keyPath": "/etc/pki/containers/bazzite-image.pub",
-        "signedIdentity": {"type": "matchRepository"},
-    }
-]
-path.write_text(json.dumps(policy, indent=4) + "\n")
-PY
-
 ### Remove packages we don't use (reduces the size of the deployed system)
 
 # Patterns are expanded against the installed set, so a package that the base
 # image drops in the future only produces a warning instead of breaking the build.
 REMOVE_PATTERNS=(
-    # AMD ROCm / compute stack (Intel-only hardware)
-    'rocm-*'
-    amdsmi
-    # NVIDIA firmware (no NVIDIA GPU)
-    nvidia-gpu-firmware
     # MariaDB server and KDE PIM database backend
-    mariadb-server
-    mariadb-backup
-    mariadb-gssapi-server
-    mariadb-cracklib-password-check
     mariadb
+    mariadb-backup
+    mariadb-cracklib-password-check
+    mariadb-errmsg
+    mariadb-gssapi-server
+    mariadb-server
     akonadi-server
     akonadi-server-mysql
-    # Handheld / console-mode extras
-    opengamepadui
-    gamescope-session-ogui-steam
-    godot-runner
-    waydroid
-    waydroid-selinux
-    steamdeck-dsp
-    steamdeck-kde-presets
-    # Bazzite handheld/Steam QoL tools
-    cardwire-gui
-    cardwire
-    # Steam and the gaming-session stack (Terra gamescope build). Removing
-    # Steam also unlocks dropping every i686 (32-bit) package below.
-    steam
-    steam-devices
-    steam-notif-daemon
-    gamescope-session-steam
-    gamescope-session
-    'terra-gamescope*'
-    ScopeBuddy
-    'terra-mangohud*'
-    # Remaining gaming overlays/capture hooks (vulkan-tools stays: kinfocenter)
-    vkBasalt
-    vulkan-low-latency-layer
-    'obs-studio-plugin-vkcapture*'
-    # CJK fonts and Asian input methods
-    # (the ibus daemon goes too: its only remaining requirers were the engines
-    # below; ibus-libs stays because plasma-desktop links against it)
+    # CJK fonts and Asian input methods (ibus-libs stays because plasma-desktop
+    # links against it)
     'google-noto-*cjk*'
     'default-fonts-cjk-*'
     anthy-unicode
-    kasumi-unicode
-    kasumi-common
+    'kasumi-*'
+    ibus
     ibus-anthy
     ibus-anthy-python
-    libpinyin
-    libpinyin-data
-    ibus-pinyin
-    ibus-table
-    ibus-table-chinese
-    ibus-table-chinese-cangjie
-    ibus-table-chinese-quick
-    ibus-libpinyin
-    ibus-hangul
     ibus-chewing
-    ibus-m17n
-    ibus-typing-booster
-    cldr-emoji-annotation
-    cldr-emoji-annotation-dtd
-    unicode-ucd
-    # ibus daemon (orphan after the engines above are gone)
-    ibus
-    ibus-setup
-    ibus-panel
     ibus-gtk3
     ibus-gtk4
+    ibus-hangul
+    ibus-libpinyin
+    ibus-m17n
+    ibus-panel
+    ibus-setup
+    ibus-typing-booster
     python3-ibus
-    # Orphaned AWS Python SDK
-    python3-boto3
-    python3-s3transfer
-    python3-botocore
+    libpinyin
+    libpinyin-data
+    libchewing
+    libhangul
+    m17n-db
+    m17n-lib
+    'cldr-emoji-annotation*'
+    unicode-ucd
     # VM / hypervisor guest agents (bare metal)
     open-vm-tools-desktop
     spice-vdagent
     spice-webdavd
-    # hyperv-daemons meta plus (F44) its concrete subpackages
-    hyperv-daemons
-    hyperv-daemons-license
+    'hyperv-daemons*'
     hypervfcopyd
     hypervkvpd
     hypervvssd
     qemu-guest-agent
     virtualbox-guest-additions
-    # Steam Deck hardware support, unused 3D/Qt leftovers, misc tools
-    jupiter-hw-support-btrfs
-    embree
-    sos
-    words
-    pinfo
-    lrzsz
-    # Wallpapers
-    plasma-workspace-wallpapers
-    # Asian input-method libraries
-    libchewing
-    libhangul
-    m17n-db
-    m17n-lib
-    # sched-ext schedulers (Bazzite gaming CPU schedulers, unused)
-    scx-scheds
-    scx-tools
+    # Emulation of other processors
+    'qemu-user*'
     # KDE WebEngine stack (~300 MB). signon-plugin-oauth2 stays:
     # plasma-desktop requires it directly. qt6-qtpositioning/qt6-qtwebsockets
     # also stay (plasma-workspace-libs / qcoro).
     qt6-qtwebengine
     qt6-qtwebchannel
     qt6-qtwebview
+    kaccounts-fedora
     kaccounts-providers
     kio-gdrive
     khelpcenter
-    plasma-nm-openconnect
     kdeplasma-addons
     signon-ui
-    # WebKit app bundles: Bazaar (GNOME app store; Discover is kept) and Lutris
-    webkitgtk6.0
-    javascriptcoregtk6.0
-    bazaar
-    webkit2gtk4.1
-    javascriptcoregtk4.1
-    lutris
-    # Non-x86 emulation and firmware (x86 KVM, virt-manager and OVMF stay,
-    # see KEEP_PACKAGES). "qemu" is an empty meta that requires every
-    # qemu-system-*
-    qemu
-    'qemu-system-*'
-    'qemu-user*'
-    'edk2-*'
-    # Docker (podman stays)
-    docker-ce
-    docker-ce-cli
-    containerd.io
-    docker-buildx-plugin
-    docker-compose-plugin
-    # Extra tools
-    cosign
-    tailscale
-    podman-tui
-    guestfs-tools
-    glow
-    gdb
-    gdb-headless
-    debugedit
-    flatpak-builder
-    stress-ng
-    # eBPF diagnostics (bcc-tools and python3-bcc are gone from the base;
-    # the bcc package still pulls in the bpf tooling) and their LLVM 21
-    # runtime. llvm-libs stays for Mesa.
-    bcc
-    bpftrace
-    # Keep the Intel OpenCL runtime and its compiler dependencies: the Core
-    # Ultra GPU compute stack is enforced by INTEL_PACKAGES below.
-    # Legacy Intel Media SDK (VAAPI and intel-vpl-gpu-rt stay for Meteor Lake)
-    intel-mediasdk
-    # Kernel headers (gcc stays: perl -> perl-ExtUtils-CBuilder requires it)
-    kernel-devel
-    kernel-devel-matched
-    # Accessibility (flite stays: webkit and qt6-qtspeech link against it)
+    # Also removed by Bazzite: crash reports, first-run screens, tools with a
+    # better replacement. Discover stays, but not to update the system (uupd does).
+    plasma-drkonqi
+    plasma-setup
+    plasma-welcome
+    kcharselect
+    kde-partitionmanager
+    xwaylandvideobridge
+    plasma-discover-rpm-ostree
+    # Games and switching between two GPUs
+    gamemode
+    switcheroo-control
+    # Accessibility (flite stays: qt6-qtspeech links against it)
     orca
     brltty
     speech-dispatcher
     speech-dispatcher-espeak-ng
     espeak-ng
-    # Oxygen theme
-    oxygen-icon-theme
-    plasma-oxygen
-    oxygen-cursor-themes
-    oxygen-sounds
+    'liblouis*'
+    python3-louis
+    braille-printer-app
     # Printer drivers (hplip-libs/libgs stay: sane and ghostscript need them)
     hplip
-    uld
     gutenprint
     gutenprint-cups
     gutenprint-libs
+    # OpenConnect VPN
+    openconnect
+    NetworkManager-openconnect
+    plasma-nm-openconnect
     # Firmware for hardware this machine does not have
     # (Intel Wi-Fi iwlwifi-*, realtek and core linux-firmware stay)
+    nvidia-gpu-firmware
+    amd-gpu-firmware
     atheros-firmware
     mt7xxx-firmware
-    amd-gpu-firmware
     brcmfmac-firmware
     tiwilink-firmware
     libertas-firmware
     qcom-wwan-firmware
     iwlegacy-firmware
     nxpwireless-firmware
-    # Legacy sound firmware (modern SOF stack stays)
-    alsa-firmware
-    alsa-tools-firmware
-    # Editors (vi/vim-minimal stays)
-    kate
-    kate-plugins
-    kate-krunner-plugin
-    vim-enhanced
-    vim-common
+    # Legacy Intel Media SDK (VA-API and intel-vpl-gpu-rt stay for Meteor Lake)
+    intel-mediasdk
+    # Debugging and leftovers
+    gdb
+    gdb-headless
+    elfutils
+    sos
+    words
+    pinfo
+    lrzsz
+    python3-boto3
+    python3-s3transfer
+    python3-botocore
+    python3-rapidfuzz
+    # Wallpapers and fonts. Variable Noto Serif and other serif fonts stay.
+    plasma-workspace-wallpapers
+    adwaita-mono-fonts
+    google-noto-serif-fonts
     # glibc all-langpacks: en/pt langpacks are installed before removal (below)
     glibc-all-langpacks
-    # OCR language data for languages we don't read (eng/por kept, see KEEP).
-    # The "tesseract" meta package is gone; tesseract-libs stays because
-    # spectacle (OCR in screenshots) and libavfilter link against it.
+    # OCR languages we don't read (eng/por stay)
     'tesseract-langpack-*'
-    # OpenConnect VPN backend (the Plasma plugin above is removed with it)
-    openconnect
-    NetworkManager-openconnect
-    # Braille translation chain (rest of the accessibility debloat)
-    liblouis
-    liblouis-tables
-    python3-louis
-    liblouisutdml
-    liblouisutdml-utils
-    braille-printer-app
-    # Orphans and dead weight from the base image
-    gettext
-    python3-rapidfuzz
-    bison
-    elfutils
-    openssl-devel
-    openbios
-    gnome-desktop3
-    plasma-oxygen-qt6
-    lato-fonts
-    adwaita-mono-fonts
-    nerd-fonts
-    # Static serif variants; variable Noto Serif and other serif fonts stay
-    google-noto-serif-fonts
-    mariadb-errmsg
-    # Misc
-    tesseract-devel
-    fish
 )
 
 # Matched by the patterns above but must stay
 KEEP_PACKAGES=(
-    qemu-system-x86
-    qemu-system-x86-core
-    edk2-ovmf
-    edk2-tools
-    # tesseract langpacks we actually use; tesseract-libs stays because
-    # spectacle (OCR in screenshots) and libavfilter link against it
     tesseract-langpack-eng
     tesseract-langpack-por
 )
@@ -295,12 +161,6 @@ for pattern in "${REMOVE_PATTERNS[@]}"; do
     done
 done
 
-# Multilib i686: with Steam gone nothing hard-requires 32-bit packages,
-# so every i686 package goes. Selected by NEVRA because the pattern loop
-# above matches package NAMES only (the arch is not part of the name).
-mapfile -t i686_nevras < <(rpm -qa --qf '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}\n' | grep '\.i686$' || true)
-to_remove+=("${i686_nevras[@]}")
-
 # Dedup: the same package can match several patterns (guard against the
 # empty case, which would produce a single empty element below)
 if [ "${#to_remove[@]}" -gt 0 ]; then
@@ -325,14 +185,37 @@ if [ "${#to_remove[@]}" -gt 0 ]; then
     done
 fi
 
+### What Bazzite adds to Fedora
+
+/ctx/bazzite.sh
+
+### Our own files
+
+# Copy the contents of system_files/ of the git repo to /
+cp -avf "/ctx/system_files"/. /
+
+# Require our own signature when this image is pulled or updated. Merge into the
+# base policy so that the Universal Blue entries are preserved.
+python3 - <<'PY'
+import json
+from pathlib import Path
+
+path = Path("/etc/containers/policy.json")
+policy = json.loads(path.read_text())
+policy.setdefault("transports", {}).setdefault("docker", {})[
+    "ghcr.io/joserenatovicente/bazzite-image"
+] = [
+    {
+        "type": "sigstoreSigned",
+        "keyPath": "/etc/pki/containers/bazzite-image.pub",
+        "signedIdentity": {"type": "matchRepository"},
+    }
+]
+path.write_text(json.dumps(policy, indent=4) + "\n")
+PY
+
 ### Install packages
 
-# Packages can be installed from any enabled yum repo on the image.
-# RPMfusion repos are available by default in ublue main images
-# List of rpmfusion packages can be found here:
-# https://mirrors.rpmfusion.org/mirrorlist?path=free/fedora/updates/43/x86_64/repoview/index.html&protocol=https&redirect=1
-
-# this installs a package from fedora repos
 dnf5 install -y --setopt=install_weak_deps=False tmux rclone restic
 
 # Enforce the explicitly retained tools even if a future base drops them.
@@ -374,15 +257,6 @@ if compgen -G '/etc/intel_lpmd/intel_lpmd_config_F6_M170_T*.xml'; then
     exit 1
 fi
 systemctl enable intel_lpmd.service
-
-# Use a COPR Example:
-#
-# dnf5 -y copr enable ublue-os/staging
-# dnf5 -y install package
-# Disable COPRs so they don't end up enabled on the final image:
-# dnf5 -y copr disable ublue-os/staging
-
-#### Example for enabling a System Unit File
 
 systemctl enable podman.socket
 
@@ -426,15 +300,4 @@ for driver in intel lvp virtio; do
     fi
 done
 
-### Cleanup
-
-# docker-ce is removed above, but its scriptlet leaves the group behind
-if grep -q '^docker:' /etc/group; then
-    groupdel docker
-fi
-
-# dnf leaves per-repo state (countme) in /var, which bootc lint flags
-rm -rf /var/lib/dnf/repos
-# Same for the runtime-only state the dnf and selinux-policy transactions
-# left behind in /run during this build
-rm -rf /run/dnf /run/selinux-policy
+/ctx/finalize.sh
