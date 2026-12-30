@@ -1,0 +1,95 @@
+# Files taken from Bazzite's system_files/ (see the Containerfile for the version).
+# Everything about games, handhelds, NVIDIA and AMD is left out.
+
+# Memory, disks and kernel
+desktop/shared/etc/systemd/zram-generator.conf
+desktop/shared/etc/security/limits.d/memlock.conf
+desktop/shared/usr/lib/sysctl.d/60-kernel.conf
+desktop/shared/usr/lib/sysctl.d/70-gaming.conf
+desktop/shared/usr/lib/sysctl.d/75-networking.conf
+desktop/shared/usr/lib/sysctl.d/80-inotify.conf
+desktop/shared/usr/lib/udev/rules.d/60-schedulers.rules
+desktop/shared/usr/lib/tmpfiles.d/btrfs-reclaim.conf
+desktop/shared/usr/lib/systemd/system/fstrim.service.d/workaround-no-root-trim.conf
+desktop/shared/usr/lib/dracut/dracut.conf.d/80-vfio.conf
+deck/shared/usr/lib/sysctl.d/65-memory.conf
+deck/shared/usr/lib/systemd/journald.conf.d/00-journal-persistent.conf
+deck/shared/usr/lib/systemd/journald.conf.d/00-journal-size.conf
+deck/shared/usr/lib/systemd/logind.conf.d/killuserprocesses.conf
+desktop/shared/etc/systemd/system.conf.d/timeout.conf
+desktop/shared/etc/systemd/user.conf.d/timeout.conf
+desktop/shared/usr/lib/sysusers.d/00-plugdev.conf
+desktop/shared/usr/lib/modprobe.d/mt7921.conf
+
+# Boot, shutdown and installation
+desktop/shared/usr/lib/bootc/kargs.d/10-bazzite-plymouth.toml
+desktop/shared/usr/lib/bootc/install/20-bazzite.toml
+desktop/shared/usr/lib/systemd/system/plymouth-halt.service.d/10-wait-for-sessions.conf
+desktop/shared/usr/lib/systemd/system/plymouth-kexec.service.d/10-wait-for-sessions.conf
+desktop/shared/usr/lib/systemd/system/plymouth-poweroff.service.d/10-wait-for-sessions.conf
+desktop/shared/usr/lib/systemd/system/plymouth-reboot.service.d/10-wait-for-sessions.conf
+overrides/etc/greenboot/greenboot.conf
+desktop/shared/usr/bin/boot-windows
+
+# Power profiles
+desktop/shared/usr/lib/tuned/profiles
+
+# Desktop, including the GTK fix for Intel GPUs
+desktop/shared/usr/libexec/bazzite-dynamic-fixes
+desktop/shared/usr/lib/systemd/user/bazzite-dynamic-fixes.service
+desktop/shared/usr/share/wireplumber/wireplumber.conf.d/51-disable-suspension.conf
+desktop/kinoite/etc/skel/.config/gtk-4.0
+desktop/kinoite/etc/xdg/QtProject/qtlogging.ini
+desktop/shared/etc/environment
+desktop/shared/etc/profile.d/askpass.sh
+desktop/shared/etc/profile.d/open.sh
+
+# Flatpak
+desktop/shared/usr/libexec/bazzite-flatpak-manager
+desktop/shared/usr/lib/systemd/system/bazzite-flatpak-manager.service
+desktop/shared/usr/share/ublue-os/bazzite-flatpak-eol
+desktop/shared/usr/share/ublue-os/firefox-config
+overrides/usr/lib/systemd/system/flatpak-add-fedora-repos.service
+
+# Updates of the system, Flatpaks and Homebrew
+desktop/shared/usr/lib/uupd/config.json
+desktop/shared/usr/libexec/uupd-update
+desktop/shared/usr/share/ublue-os/just/10-update.just
+
+# Containers, virtual machines and development
+desktop/shared/etc/distrobox/distrobox.ini
+desktop/shared/etc/skel/.var/app/org.virt_manager.virt-manager
+desktop/shared/usr/lib/tmpfiles.d/bazzite-libvirt.conf
+desktop/shared/usr/lib/systemd/system/cockpit.service
+desktop/shared/usr/share/containers/systemd/cockpit-container.container
+dx/usr/libexec/bazzite-dx-groups
+dx/usr/libexec/bazzite-dx-kvmfr-setup
+dx/usr/lib/systemd/system/bazzite-dx-groups.service
+dx/usr/share/ublue-os/user-setup.hooks.d/11-vscode-extensions.sh
+dx/etc/skel/.config/Code
+dx/usr/share/ublue-os/homebrew
+overrides/usr/share/ublue-os/homebrew/bazzite-cli.Brewfile
+overrides/usr/share/bazzite-cli
+
+# Btrfs snapshots and deduplication
+desktop/shared/usr/libexec/bazzite-snapper-config
+desktop/shared/etc/systemd/system/beesd@.service.d/override.conf
+desktop/shared/usr/lib/systemd/system/beesd@.timer
+
+# ujust commands and what they use. A few of them are for hardware or games this
+# image does not support and only work where they do not need a removed package.
+desktop/shared/usr/share/ublue-os/just/80-bazzite.just
+desktop/shared/usr/share/ublue-os/just/81-bazzite-fixes.just
+desktop/shared/usr/share/ublue-os/just/82-bazzite-apps.just
+desktop/shared/usr/share/ublue-os/just/82-bazzite-beesd.just
+desktop/shared/usr/share/ublue-os/just/82-bazzite-cockpit.just
+desktop/shared/usr/share/ublue-os/just/83-bazzite-audio.just
+dx/usr/share/ublue-os/just/84-bazzite-virt.just
+desktop/shared/usr/share/ublue-os/just/90-bazzite-picker.just
+desktop/shared/usr/libexec/bazzite-boot-remount
+desktop/shared/usr/libexec/hwsupport/sysid
+desktop/shared/usr/libexec/hwsupport/valve-hardware
+desktop/shared/usr/libexec/force-wol
+desktop/shared/usr/lib/systemd/system/force-wol.service
+desktop/shared/usr/share/ublue-os/ac3-surround/asoundrc
+desktop/shared/usr/lib/systemd/user/ac3-surround.service
