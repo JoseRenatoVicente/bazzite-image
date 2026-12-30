@@ -112,6 +112,7 @@ enable)
     ;;
 hibernate)
     cat /proc/cmdline
+    grep tpm /sys/class/misc/hw_random/rng_current && fail "the TPM is still a random number source"
     $tools/hibernation status
     swapon --show=NAME --noheadings | grep -x /var/swap/swapfile || fail "swap is not active"
     [[ ! -e "$state/hibernated" ]] || fail "booted from scratch instead of resuming"
@@ -124,6 +125,7 @@ hibernate)
     [[ -e /run/features-marker ]] || fail "marker"
     journalctl -b -k --no-pager | grep 'PM: hibernation: hibernation exit' ||
         fail "did not hibernate"
+    journalctl -b -k --no-pager | grep 'tpm tpm0'
     printf 'old-password\n' | $tools/disk-lock disable || fail "disk-lock disable with the PIN"
     opens old-password || fail "the password does not open the disk"
     lock
