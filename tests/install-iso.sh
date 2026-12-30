@@ -134,7 +134,7 @@ check_label "$etc/shadow" shadow_t
 sudo umount "$work/mnt"
 # The home directories can be in their own subvolume, so look from the top
 sudo mount -o ro,subvolid=5 /dev/mapper/boot-test-root "$work/mnt"
-home=$(sudo find "$work/mnt" -maxdepth 6 -type d -name tester -path '*home/*')
+home=$(sudo find "$work/mnt" -maxdepth 8 -type d -name tester -path '*home/*')
 check_label "$home" user_home_dir_t
 sudo umount "$work/mnt"
 sudo cryptsetup close boot-test-root
