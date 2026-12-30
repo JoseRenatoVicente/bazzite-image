@@ -94,20 +94,6 @@ lock() {
     echo "RECOVERY=$key"
 }
 
-diag() {
-    echo "DIAG $1 $(date +%T) uptime $(cut -d' ' -f1 /proc/uptime)"
-    grep -h TPM2_HMAC "/usr/lib/modules/$(uname -r)/config"
-    exec 3<>/dev/tpmrm0 || echo "DIAG cannot open tpmrm0"
-    # TPM2_GetCapability(TPM_PROPERTIES, from TPM2_PT_LOCKOUT_COUNTER, 4 properties)
-    printf '\x80\x01\x00\x00\x00\x16\x00\x00\x01\x7a\x00\x00\x00\x06\x00\x00\x02\x0e\x00\x00\x00\x04' >&3
-    timeout 5 od -An -v -tx1 -w64 <&3
-    exec 3>&-
-    journalctl -b -k --no-pager | grep -iE 'tpm' | tail -n 25
-    printf old-password | SYSTEMD_LOG_LEVEL=debug cryptsetup open --debug --test-passphrase \
-        --token-only --token-type systemd-tpm2 "$luks" 2>&1 | grep -iE 'tpm|token|fail|error|unlock' | tail -n 40
-    echo "DIAG $1 status ${PIPESTATUS[1]}"
-}
-
 case "$stage" in
 enable)
     lsinitrd --mod "/usr/lib/modules/$(uname -r)/initramfs.img" | grep -x tpm2-tss ||
@@ -126,16 +112,22 @@ enable)
     ;;
 hibernate)
     cat /proc/cmdline
+    # Runners differ: the kernel reads the TPM's generator on Intel but not on AMD
+    grep -m1 'model name' /proc/cpuinfo
+    grep tpm /sys/class/misc/hw_random/rng_current && fail "the TPM is still a random number source"
     $tools/hibernation status
     swapon --show=NAME --noheadings | grep -x /var/swap/swapfile || fail "swap is not active"
-    diag before
-    for i in 1 2 3 4 5 6; do
-        sync
-        systemctl hibernate || fail "systemctl hibernate"
-        sleep 30
-        diag "after-$i"
-    done
-    fail "end of diagnostics"
+    [[ ! -e "$state/hibernated" ]] || fail "booted from scratch instead of resuming"
+    touch "$state/hibernated" /run/features-marker
+    sync
+    systemctl hibernate || fail "systemctl hibernate"
+    # Only a resumed system still has /run and gets to the next line
+    sleep 30
+    journalctl -b -u systemd-hibernate.service --no-pager | tail -n 20
+    [[ -e /run/features-marker ]] || fail "marker"
+    journalctl -b -k --no-pager | grep 'PM: hibernation: hibernation exit' ||
+        fail "did not hibernate"
+    journalctl -b -k --no-pager | grep 'tpm tpm0'
     printf 'old-password\n' | $tools/disk-lock disable || fail "disk-lock disable with the PIN"
     opens old-password || fail "the password does not open the disk"
     lock

@@ -1,0 +1,7 @@
+# On Intel, the kernel also reads random numbers from the TPM. Hibernation resets
+# the TPM, and the first such read after resuming makes the kernel disable the TPM
+# until a reboot ("NULL Seed name comparison failed"), because CONFIG_TCG_TPM2_HMAC
+# takes the reset for an attack. That breaks disk-lock and ssh-tpm-key. The CPU's
+# generator remains. Remove this rule when tests/features-vm.sh passes without it
+# on an Intel host.
+SUBSYSTEM=="misc", KERNEL=="hw_random", ATTR{rng_current}=="tpm-rng-*", ATTR{rng_current}="none"

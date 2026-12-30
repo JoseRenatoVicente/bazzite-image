@@ -93,7 +93,8 @@ disable() {
         credential new-passphrase "$password"
         systemd-cryptenroll --password "$dev"
     else
-        opens_with_tpm "$secret" || die "não abre o disco. Nada foi alterado."
+        opens_with_tpm "$secret" ||
+            die "não abre o disco. Nada foi alterado. Se a senha está certa, reinicie e tente de novo."
         password=$secret
         credential tpm2-pin "$password"
         credential new-passphrase "$password"
