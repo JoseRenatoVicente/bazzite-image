@@ -56,10 +56,11 @@ REMOVE_PATTERNS=(
     # Emulation of other processors
     'qemu-user*'
     # KDE WebEngine stack (~300 MB). signon-plugin-oauth2 stays:
-    # plasma-desktop requires it directly. qt6-qtwebview stays for Discover, and
-    # qt6-qtpositioning/qt6-qtwebsockets for plasma-workspace-libs / qcoro.
+    # plasma-desktop requires it directly. qt6-qtpositioning/qt6-qtwebsockets
+    # also stay (plasma-workspace-libs / qcoro).
     qt6-qtwebengine
     qt6-qtwebchannel
+    qt6-qtwebview
     kaccounts-fedora
     kaccounts-providers
     kio-gdrive
@@ -67,14 +68,14 @@ REMOVE_PATTERNS=(
     kdeplasma-addons
     signon-ui
     # Also removed by Bazzite: crash reports, first-run screens, tools with a
-    # better replacement. Discover stays, but not to update the system (uupd does).
+    # better replacement. Discover needs the WebEngine stack removed above.
     plasma-drkonqi
     plasma-setup
     plasma-welcome
     kcharselect
     kde-partitionmanager
     xwaylandvideobridge
-    plasma-discover-rpm-ostree
+    'plasma-discover*'
     # Games and switching between two GPUs
     gamemode
     switcheroo-control
