@@ -1,0 +1,25 @@
+name: Features test (temporary)
+on:
+  push:
+    branches: [feat/project-thread-h7t6be]
+permissions:
+  contents: read
+concurrency:
+  group: tmp-features
+  cancel-in-progress: true
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3]
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: ublue-os/remove-unwanted-software@695eb75bc387dbcd9685a8e72d23439d8686cba6
+      - run: sudo podman pull ghcr.io/joserenatovicente/bazzite-image:latest
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf \
+            swtpm swtpm-tools cryptsetup-bin btrfs-progs dosfstools
+          sudo tests/features-vm.sh ghcr.io/joserenatovicente/bazzite-image:latest

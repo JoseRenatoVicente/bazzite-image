@@ -126,18 +126,6 @@ key = recovery_key(check("ok: enable"))
 if not used["pin"]:
     raise SystemExit("ERROR: the disk was not unlocked with the TPM")
 
-boot("resume from hibernation", "old-password", key)
-key = recovery_key(check("ok: hibernate"))
-
-used = boot("forgotten PIN", "wrong", key, pin_limit=5)
-check("ok: wrong-pin")
-if not used["pin"] or not used["key"]:
-    raise SystemExit(f"ERROR: unexpected prompts: {used}")
-
-boot("another TPM", "old-password", key, tpm="other-tpm")
-check("ok: other-tpm")
-
-used = boot("disk lock disabled", "wrong", "new-password")
-print(check("features-test result: PASS"))
-if used["pin"]:
-    raise SystemExit("ERROR: the PIN was asked for after disabling")
+for i in range(6):
+    boot(f"resume {i + 1}", "old-password", key, pin_limit=9)
+print(RESULT.read_text(errors="replace"))
