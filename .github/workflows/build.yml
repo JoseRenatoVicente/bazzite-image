@@ -86,6 +86,9 @@ jobs:
           just ostree-rechunk \
             ${IMAGE_NAME} \
             ${DEFAULT_TAG}
+          # Without it, bootloader-update.service fails on installed systems
+          podman image inspect "${IMAGE_NAME}:${DEFAULT_TAG}" |
+            jq -e '.[0].Config.Labels["org.opencontainers.image.version"]'
 
       # If you are feeling adventurous, use the new distro agnostic rechunker
       # https://github.com/coreos/chunkah
