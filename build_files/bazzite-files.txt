@@ -12,6 +12,14 @@ desktop/shared/usr/lib/udev/rules.d/60-schedulers.rules
 desktop/shared/usr/lib/tmpfiles.d/btrfs-reclaim.conf
 desktop/shared/usr/lib/systemd/system/fstrim.service.d/workaround-no-root-trim.conf
 desktop/shared/usr/lib/dracut/dracut.conf.d/80-vfio.conf
+deck/shared/usr/lib/sysctl.d/65-memory.conf
+deck/shared/usr/lib/systemd/journald.conf.d/00-journal-persistent.conf
+deck/shared/usr/lib/systemd/journald.conf.d/00-journal-size.conf
+deck/shared/usr/lib/systemd/logind.conf.d/killuserprocesses.conf
+desktop/shared/etc/systemd/system.conf.d/timeout.conf
+desktop/shared/etc/systemd/user.conf.d/timeout.conf
+desktop/shared/usr/lib/sysusers.d/00-plugdev.conf
+desktop/shared/usr/lib/modprobe.d/mt7921.conf
 
 # Boot, shutdown and installation
 desktop/shared/usr/lib/bootc/kargs.d/10-bazzite-plymouth.toml
@@ -31,6 +39,7 @@ desktop/shared/usr/libexec/bazzite-dynamic-fixes
 desktop/shared/usr/lib/systemd/user/bazzite-dynamic-fixes.service
 desktop/shared/usr/share/wireplumber/wireplumber.conf.d/51-disable-suspension.conf
 desktop/kinoite/etc/skel/.config/gtk-4.0
+desktop/kinoite/etc/xdg/QtProject/qtlogging.ini
 desktop/shared/etc/environment
 desktop/shared/etc/profile.d/askpass.sh
 desktop/shared/etc/profile.d/open.sh
@@ -49,6 +58,7 @@ desktop/shared/usr/share/ublue-os/just/10-update.just
 
 # Containers, virtual machines and development
 desktop/shared/etc/distrobox/distrobox.ini
+desktop/shared/etc/skel/.var/app/org.virt_manager.virt-manager
 desktop/shared/usr/lib/tmpfiles.d/bazzite-libvirt.conf
 desktop/shared/usr/lib/systemd/system/cockpit.service
 desktop/shared/usr/share/containers/systemd/cockpit-container.container

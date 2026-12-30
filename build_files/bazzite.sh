@@ -32,6 +32,7 @@ dnf5 config-manager setopt \
     terra.priority=1 terra-extras.priority=1 terra-mesa.priority=1 \
     terra.skip_if_unavailable=False terra-extras.skip_if_unavailable=False \
     terra-mesa.skip_if_unavailable=False \
+    terra.excludepkgs=t3code \
     "$copr:bazzite.priority=2" "$copr:packages.priority=98" \
     fedora-multimedia.enabled=1 fedora-multimedia.priority=4 \
     'fedora-multimedia.excludepkgs=mesa-*' \
@@ -112,13 +113,14 @@ PACKAGES=(
     # SELinux fixes, mounting of internal disks, setup on the first login, updates
     ublue-os-just ublue-os-signing ublue-os-luks ublue-os-selinux-workarounds
     ublue-os-media-automount-udev ublue-setup-services uupd
+    clevis clevis-luks clevis-pin-tpm2
 
     # Boot health check, with automatic rollback
     greenboot greenboot-default-health-checks
 
     # Containers, virtual machines and development
     distrobox toolbox flatpak-spawn podman-machine ramalama udica
-    qemu-kvm libvirt virt-manager edk2-ovmf ls-iommu
+    qemu-kvm qemu-tools libvirt virt-manager edk2-ovmf ls-iommu lxc make
     code android-tools ccache git-subtree waypipe zsh python3-pip python3-tkinter
     bpftop bpftune bpfrag nicstat numactl sysprof tiptop
     cockpit-system cockpit-files cockpit-networkmanager cockpit-podman cockpit-storaged
@@ -134,13 +136,15 @@ PACKAGES=(
     openrgb-udev-rules i2c-tools lm_sensors iio-sensor-proxy ddcutil v4l-utils
     libcamera-gstreamer libcamera-tools pipewire-plugin-libcamera libcec
     libimobiledevice-utils usbmuxd usbip nvme-cli smartmontools f3 lshw powerstat
+    evtest gdisk hexedit lsscsi
 
     # Audio filters
     ladspa-caps-plugins alsa-plugins-a52 pipewire-module-filter-chain-sofa
+    pipewire-module-filter-chain-lv2
 
     # KDE and desktop
     krdc gnome-disk-utility plasma-browser-integration ksshaskpass icoutils
-    webapp-manager xdg-native-messaging-proxy xdg-terminal-exec
+    webapp-manager xdg-native-messaging-proxy xdg-terminal-exec gvfs zenity wsdd
     fira-code-fonts twitter-twemoji-fonts google-noto-sans-balinese-fonts
     google-noto-sans-egyptian-hieroglyphs-fonts google-noto-sans-javanese-fonts
     google-noto-sans-sundanese-fonts tesseract-langpack-eng tesseract-langpack-por
@@ -148,7 +152,7 @@ PACKAGES=(
     # Command line
     btop nvtop duf fastfetch fzf gum just msedit symlinks squashfs-tools
     tcpdump traceroute net-tools wireguard-tools openssl lsb_release
-    lzip 7zip-standalone rar grub2-tools-extra
+    lzip 7zip-standalone rar cabextract grub2-tools-extra
     wl-clipboard xdotool wmctrl ydotool xwininfo xhost xorg-x11-xauth yad
     libva-utils vulkan-tools intel-opencl clinfo kernel-tools
     fuse fuse-libs libxcrypt-compat openssl3-libs
@@ -161,7 +165,7 @@ rpm -q "${PACKAGES[@]}"
 while read -r path; do
     [[ -n "$path" && "$path" != \#* ]] || continue
     # The first folders are Bazzite's own, the rest is the path in the system
-    target=$(sed -E 's#^(overrides|dx|desktop/shared|desktop/kinoite)/#/#' <<<"$path")
+    target=$(sed -E 's#^(overrides|dx|desktop/shared|desktop/kinoite|deck/shared)/#/#' <<<"$path")
     mkdir -p "$(dirname "$target")"
     cp -a --no-target-directory "$src/system_files/$path" "$target"
 done </ctx/bazzite-files.txt
@@ -227,6 +231,13 @@ sed -i 's/^DeviceTimeout=.*/DeviceTimeout=15/' /usr/share/plymouth/plymouthd.def
 
 ### Services
 
+# Lets rescue.target and emergency.target, chosen on the kernel command line, open a
+# shell although the root account is locked, as in Universal Blue
+generator=/usr/lib/systemd/system-generators/coreos-sulogin-force-generator
+curl -fsSL --retry 3 -o "$generator" \
+    https://raw.githubusercontent.com/coreos/fedora-coreos-config/5b87d9573300e7dd564db0d82a75b71aabec0ebd/overlay.d/05core/usr/lib/systemd/system-generators/coreos-sulogin-force-generator
+chmod 0755 "$generator"
+
 systemctl enable \
     bazzite-dx-groups.service \
     bazzite-flatpak-manager.service \
@@ -246,4 +257,5 @@ systemctl --global enable \
 # iSCSI comes with libvirt and is not used. Remounting the root file system fails
 # on composefs, which is always read-only.
 ln -sf /dev/null /etc/NetworkManager/dispatcher.d/04-iscsi
-systemctl mask iscsi.service systemd-remount-fs.service
+systemctl mask iscsi.service systemd-remount-fs.service \
+    fedora-atomic-desktop-appstream-cache-refresh.service
