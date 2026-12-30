@@ -117,7 +117,7 @@ PACKAGES=(
     greenboot greenboot-default-health-checks
 
     # Containers, virtual machines and development
-    distrobox toolbox flatpak-spawn podman-machine python3-ramalama udica
+    distrobox toolbox flatpak-spawn podman-machine ramalama udica
     qemu-kvm libvirt virt-manager edk2-ovmf ls-iommu
     code android-tools ccache git-subtree waypipe zsh python3-pip python3-tkinter
     bpftop bpftune bpfrag nicstat numactl sysprof tiptop
