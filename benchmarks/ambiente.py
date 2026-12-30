@@ -119,9 +119,9 @@ def modo_energia(na_tomada=True):
         if str(registro(base, "ActivePowerScheme")).lower() in PLANOS_DESEMPENHO:
             return "desempenho"
         fonte = "Ac" if na_tomada else "Dc"
-        return MODOS_WINDOWS.get(
-            str(registro(base, f"ActiveOverlay{fonte}PowerScheme")).lower()
-        )
+        # O valor só existe depois da primeira troca; sem ele, vale o equilibrado.
+        modo = registro(base, f"ActiveOverlay{fonte}PowerScheme")
+        return MODOS_WINDOWS.get(modo.lower()) if modo else "equilibrado"
     for texto in (
         executar(["powerprofilesctl", "get"]),
         executar(["tuned-adm", "active"]),

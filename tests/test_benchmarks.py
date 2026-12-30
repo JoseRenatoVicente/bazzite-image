@@ -86,6 +86,19 @@ class Leitura(unittest.TestCase):
             self.assertEqual(ambiente.classificar_modo(texto), modo)
 
 
+    def test_modo_do_windows_nunca_trocado(self):
+        with mock.patch.object(ambiente, "WINDOWS", True):
+            for valor, modo in (
+                (None, "equilibrado"),
+                ("DED574B5-45A0-4F42-8737-46345C09C238", "desempenho"),
+            ):
+                with mock.patch.object(
+                    ambiente, "registro",
+                    side_effect=lambda _, nome, v=valor: v if "Overlay" in nome else None,
+                ):
+                    self.assertEqual(ambiente.modo_energia(False), modo)
+
+
 class Bateria(unittest.TestCase):
     def criar(self, raiz, nome, **arquivos):
         (raiz / nome).mkdir()
