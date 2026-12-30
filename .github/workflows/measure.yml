@@ -1,0 +1,28 @@
+name: Temporary size measurement
+on:
+  push:
+    branches:
+      - feat/project-thread-t7ozz7
+permissions:
+  contents: read
+  packages: read
+jobs:
+  measure:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: ublue-os/remove-unwanted-software@695eb75bc387dbcd9685a8e72d23439d8686cba6
+      - name: Measure
+        run: |
+          img=ghcr.io/joserenatovicente/bazzite-image:latest
+          base=quay.io/fedora-remix-atomic-desktops-preview/kde:45
+          sudo podman pull -q $img
+          sudo podman pull -q $base
+          for i in $base $img; do
+            echo "@@ $i compressed=$(skopeo inspect docker://$i | jq '[.LayersData[].Size]|add') installed=$(sudo podman image inspect $i --format '{{.Size}}')"
+          done
+          sudo podman image inspect $img --format '@@ created={{.Created}}'
+          mkdir m
+          sudo podman run --rm $base rpm -qa --qf '%{NAME}.%{ARCH} %{SIZE}\n' | sort > m/base.txt
+          cp .github/measure.sh m/
+          sudo podman run --rm --security-opt label=disable -v "$PWD/m:/m:ro" $img bash /m/measure.sh
