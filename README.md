@@ -50,6 +50,12 @@ As mudanças são aplicadas na imagem; o build não reconfigura o host.
 - O leitor de impressão digital (Broadcom `0a5c:5865`) **não funciona**: o libfprint
   não tem suporte a ele. A imagem não inclui drivers não oficiais.
 
+### Touchpad
+
+A rolagem segue o padrão do Windows: ao mover dois dedos para baixo, o conteúdo desce
+junto. O padrão do KDE é o contrário. O mouse não muda. Para trocar, use Configurações do
+Sistema > Mouse e touchpad > Touchpad; a sua escolha tem prioridade sobre a da imagem.
+
 ### Hibernação
 
 Vem desativada, porque precisa de um arquivo de swap do tamanho da RAM no seu disco:

@@ -33,6 +33,12 @@ class ImageConfigTest(unittest.TestCase):
             path = ROOT / "system_files" / base / "systemd/logind.conf.d"
             self.assertFalse(path.exists())
 
+    def test_touchpad_scrolls_like_windows_by_default(self):
+        script = (ROOT / "build_files/build.sh").read_text()
+        block = script.split("cat >>/etc/xdg/kcminputrc <<'EOF'\n", 1)[1]
+        lines = block.split("\nEOF\n", 1)[0].split()
+        self.assertEqual(lines, ["[Libinput][Defaults][Touchpad]", "NaturalScroll=true"])
+
     def test_shipped_public_key_matches_the_signing_key(self):
         shipped = ROOT / "system_files/etc/pki/containers/bazzite-image.pub"
         self.assertEqual(shipped.read_bytes(), (ROOT / "cosign.pub").read_bytes())

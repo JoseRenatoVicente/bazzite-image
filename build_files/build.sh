@@ -288,6 +288,17 @@ ghns=false
 Plugins=
 EOF
 
+### Touchpad
+
+# Scroll in the direction Windows uses by default: moving two fingers down moves
+# the content down. KWin applies this to touchpads without a choice of their own
+# in System Settings. Mice are not affected.
+cat >>/etc/xdg/kcminputrc <<'EOF'
+
+[Libinput][Defaults][Touchpad]
+NaturalScroll=true
+EOF
+
 ### Vulkan drivers for the Intel workstation and virtualization
 
 # Mesa ships every driver in one RPM; leave its files alone. Fail the build if a
