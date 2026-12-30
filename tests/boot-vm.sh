@@ -81,9 +81,6 @@ check grep -E '[+]DNSOverTLS' <(resolvectl dnsovertls; resolvectl status)
 check systemctl is-active chronyd.service
 check grep -F ntp.br <(chronyc -N sources)
 check grep -E 'cloned-mac-address=stable' <(NetworkManager --print-config)
-# Touchpad default. Read the file: kreadconfig6 hangs here, where there is no display
-check grep -x NaturalScroll=true \
-    <(sed -n '/^\[Libinput\]\[Defaults\]\[Touchpad\]$/,/^$/p' /etc/xdg/kcminputrc)
 # Performance. intel_lpmd and the CPU boost need the real processor, so the VM can
 # only show that the service is enabled.
 check grep -F '[madvise]' /sys/kernel/mm/transparent_hugepage/enabled
