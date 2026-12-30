@@ -24,7 +24,10 @@ dnf5 -y install --nogpgcheck --repofrompath 'terra,https://repos.fyralabs.com/te
 dnf5 config-manager addrepo --from-repofile=https://negativo17.org/repos/fedora-multimedia.repo
 dnf5 config-manager addrepo --from-repofile=https://packages.microsoft.com/yumrepos/vscode/config.repo
 
-# Same precedence as in Bazzite: Mesa comes from Terra and codecs from negativo17
+# Same precedence as in Bazzite: Mesa comes from Terra and codecs from negativo17.
+# Only the Mesa packages that Terra replaces are hidden in Fedora's repositories;
+# others, like mesa-libGLU, still come from there.
+mesa='mesa-dri-drivers*,mesa-filesystem*,mesa-libEGL*,mesa-libGL,mesa-libGL-devel,mesa-libgbm*,mesa-va-drivers*,mesa-vulkan-drivers*'
 dnf5 config-manager setopt \
     terra.priority=1 terra-extras.priority=1 terra-mesa.priority=1 \
     terra.skip_if_unavailable=False terra-extras.skip_if_unavailable=False \
@@ -32,8 +35,8 @@ dnf5 config-manager setopt \
     "$copr:bazzite.priority=2" "$copr:packages.priority=98" \
     fedora-multimedia.enabled=1 fedora-multimedia.priority=4 \
     'fedora-multimedia.excludepkgs=mesa-*' \
-    'fedora.excludepkgs=mesa-*,kernel-core-*,kernel-modules-*,noopenh264' \
-    'updates.excludepkgs=mesa-*,kernel-core-*,kernel-modules-*,noopenh264'
+    "fedora.excludepkgs=$mesa,kernel-core-*,kernel-modules-*,noopenh264" \
+    "updates.excludepkgs=$mesa,kernel-core-*,kernel-modules-*,noopenh264"
 
 # Newer Qt or Plasma packages must not be mixed with the ones in the base
 dnf5 versionlock add 'qt6-*' 'plasma-*'
