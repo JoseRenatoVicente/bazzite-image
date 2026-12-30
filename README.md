@@ -1,14 +1,16 @@
 # bazzite-image
 
-Imagem [bootc](https://github.com/bootc-dev/bootc) pessoal, baseada no
-[Bazzite DX](https://github.com/ublue-os/bazzite-dx) (KDE) e ajustada para um
-notebook com Intel Core Ultra. Ela remove jogos, Docker, ROCm, firmwares e outros
-pacotes sem uso neste equipamento e mantém VS Code, Podman, virt-manager,
-`rclone` e `restic`.
+Imagem [bootc](https://github.com/bootc-dev/bootc) pessoal, baseada no Fedora
+Atomic KDE (Kinoite) e ajustada para um notebook com Intel Core Ultra. Ela instala
+os recursos do [Bazzite DX](https://github.com/ublue-os/bazzite-dx), como kernel,
+drivers, codecs, `ujust`, VS Code, Podman e virt-manager, e acrescenta `rclone` e
+`restic`. Ficam de fora jogos, modo portátil, NVIDIA, AMD, Docker, ROCm, a loja de
+aplicativos e outros pacotes sem uso neste equipamento. Apps gráficos são instalados
+com `flatpak install`.
 
 ## Instalação
 
-Na primeira vez, a partir de um sistema bootc (Bazzite, Bluefin, Fedora Atomic etc.):
+Na primeira vez, a partir de um sistema bootc (Fedora Atomic, Bazzite, Bluefin etc.):
 
 ```bash
 sudo bootc switch ghcr.io/joserenatovicente/bazzite-image:latest
@@ -40,11 +42,11 @@ As mudanças são aplicadas na imagem; o build não reconfigura o host.
 - O build instala microcódigo, firmwares Intel/SOF, VA-API
   (`libva-intel-media-driver`/iHD), oneVPL, OpenCL/Level Zero para a GPU
   (`intel-compute-runtime`) e o runtime Level Zero da NPU (`intel-npu-driver`).
-- Kernel e initramfs são os da base Bazzite, sem alterações. A imagem só acrescenta
+- O kernel é o do Bazzite (série `ogc`), com os mesmos ajustes, e a imagem acrescenta
   argumentos de boot e bloqueios de módulos de [segurança](#segurança). O kernel escolhe
   `i915` para a GPU e carrega `intel_vpu` para a NPU.
 - A webcam detectada no host é **USB/UVC**, não MIPI/IPU6, e não precisa do stack
-  `ipu6epmtl`. O Bazzite já fornece `v4l2loopback`, Bluetooth, SMART, ZSA e zram.
+  `ipu6epmtl`. A imagem já fornece `v4l2loopback`, Bluetooth, SMART, ZSA e zram.
 - O leitor de impressão digital (Broadcom `0a5c:5865`) **não funciona**: o libfprint
   não tem suporte a ele. A imagem não inclui drivers não oficiais.
 
@@ -130,7 +132,7 @@ deste computador. Quem copiar ou retirar o disco não consegue abri-lo só com a
 - `ujust disk-lock disable` volta à senha comum. Use-o antes de trocar a placa-mãe ou mover
   o disco. Ele aceita a senha ou a chave de recuperação.
 
-Prefira este comando ao `setup-luks-tpm-unlock` do Bazzite, que mantém a senha antiga
+Prefira este comando ao `setup-luks-tpm-unlock`, herdado do Bazzite, que mantém a senha antiga
 válida em qualquer computador e não cria uma chave de recuperação.
 
 ### SSH
@@ -185,10 +187,18 @@ cat /sys/devices/system/cpu/intel_pstate/hwp_dynamic_boost   # 1
 
 ## Como o build funciona
 
-- `Containerfile` usa a tag `stable` do Bazzite DX, sem digest fixo. O build diário
-  sempre parte da base mais recente e recebe as correções de kernel e desktop.
-- `build_files/build.sh` instala a política de assinatura, remove pacotes sem uso e
-  instala o suporte a Intel. O build falha se a remoção quebrar algum pacote mantido.
+- `Containerfile` parte de `quay.io/fedora-remix-atomic-desktops-preview/kde`, as
+  imagens bootc dos mantenedores do Fedora Atomic. Elas ainda são uma prévia e o
+  sistema se identifica como "Fedora Remix". A tag não tem digest fixo, então o build
+  diário recebe as correções do Fedora. A base não é verificada por assinatura.
+- O kernel e os módulos vêm das imagens `akmods` do Universal Blue, e o Homebrew, da
+  imagem `brew`. Os arquivos de configuração do Bazzite vêm de um commit fixo no
+  `Containerfile`. Para receber mudanças do Bazzite, atualize esse commit.
+- A versão do Fedora (`FEDORA_VERSION`) só muda quando você a altera.
+- `build_files/build.sh` remove da base os pacotes sem uso, chama `bazzite.sh` para
+  instalar os recursos do Bazzite (lista de arquivos em `bazzite-files.txt`), instala
+  o suporte a Intel e as proteções desta imagem e chama `finalize.sh`. O build falha
+  se a remoção quebrar algum pacote mantido.
 - `system_files/` é copiado para a raiz da imagem.
 
 Antes de publicar, o [workflow](./.github/workflows/build.yml) roda `shellcheck` e os
@@ -250,12 +260,12 @@ um pendrive para a ISO e de outro disco, de pelo menos 64 GB, que **será apagad
    as partições de boot em um disco diferente do sistema.
 5. No primeiro boot pelo SSD, uma tela azul (MokManager) pode aparecer. Escolha
    **Enroll MOK**, **Continue**, **Yes**, digite `universalblue` e reinicie. Isso registra
-   a chave do kernel do Bazzite para o Secure Boot. O teclado ali é o americano.
+   a chave do kernel da imagem para o Secure Boot. O teclado ali é o americano.
 6. Volte ao Windows, confirme que ele inicia e reative a proteção:
    `Resume-BitLocker -MountPoint "C:"`.
 
 Para escolher o sistema, use o F12. Com o SSD desconectado, o Windows inicia normalmente.
-A instalação põe o Bazzite em primeiro na ordem de boot; para voltar o Windows ao topo, mude
+A instalação põe o Linux em primeiro na ordem de boot; para voltar o Windows ao topo, mude
 a ordem na BIOS **antes** de reativar o BitLocker.
 
 - **Não é preciso desligar o Secure Boot.** Se o notebook recusar o pendrive ou o SSD, veja
