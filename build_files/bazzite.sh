@@ -154,7 +154,7 @@ PACKAGES=(
     fuse fuse-libs libxcrypt-compat openssl3-libs
 )
 dnf5 -y install --allowerasing "${PACKAGES[@]}"
-rpm -q --quiet "${PACKAGES[@]}"
+rpm -q "${PACKAGES[@]}"
 
 ### Files
 
