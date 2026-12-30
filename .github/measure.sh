@@ -18,7 +18,7 @@ try() {
     for p in "$@"; do mapfile -t -O "${#found[@]}" found < <(rpm -qa --qf '%{NAME}.%{ARCH}\n' "$p"); done
     echo "### $label"
     [ "${#found[@]}" -gt 0 ] || { echo "none installed"; return; }
-    dnf5 -C --setopt=disable_multithreading=1 remove --assumeno "${found[@]}" 2>&1 | grep -vE '^$' | head -150
+    dnf5 -C remove --assumeno "${found[@]}" 2>&1 | grep -vE '^$' | head -150
 }
 echo "## removals"
 try vscode code
@@ -42,3 +42,10 @@ try langpacks glibc-all-langpacks
 try devel 'gcc*' 'kernel-devel*' make ccache
 try vmguests 'open-vm-tools*' 'virtualbox-guest*' 'hyperv*' spice-vdagent spice-webdavd qemu-guest-agent
 try qemuuser 'qemu-user*'
+echo "## extra"
+du -xm --max-depth=4 /usr/lib/modules/* | sort -rn | head -25
+find /usr/lib/modules -name '*.ko*' | sed 's/.*\.ko/ko/' | sort | uniq -c
+ko=$(find /usr/lib/modules -name '*.ko' | head -1); [ -n "$ko" ] && { echo "$ko"; readelf -S "$ko" 2>/dev/null | grep -i debug | head -3; }
+echo "locale keep en/pt MB: $(du -scm /usr/share/locale/{en,en_*,pt,pt_*} 2>/dev/null | tail -1)"
+du -scm /usr/share/man /usr/share/doc /usr/share/locale /usr/share/info /usr/share/help 2>/dev/null
+for p in llvm22-libs clang22-libs llvm-libs lld22-libs perl-libs onnxruntime x265-libs; do echo "== $p <- $(rpm -q --whatrequires $(rpm -q --provides $p | awk '{print $1}') 2>/dev/null | grep -v 'no package' | sort -u | tr '\n' ' ')"; done
