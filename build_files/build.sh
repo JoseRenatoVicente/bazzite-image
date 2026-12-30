@@ -56,11 +56,10 @@ REMOVE_PATTERNS=(
     # Emulation of other processors
     'qemu-user*'
     # KDE WebEngine stack (~300 MB). signon-plugin-oauth2 stays:
-    # plasma-desktop requires it directly. qt6-qtpositioning/qt6-qtwebsockets
-    # also stay (plasma-workspace-libs / qcoro).
+    # plasma-desktop requires it directly. qt6-qtwebview stays for Discover, and
+    # qt6-qtpositioning/qt6-qtwebsockets for plasma-workspace-libs / qcoro.
     qt6-qtwebengine
     qt6-qtwebchannel
-    qt6-qtwebview
     kaccounts-fedora
     kaccounts-providers
     kio-gdrive
