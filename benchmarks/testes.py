@@ -352,11 +352,16 @@ def gpu2(ctx):
     ctx.ferramenta = "FFmpeg"
     ctx.versao = (re.match(r"n?(\d+\.\d+(?:\.\d+)?)", versao) or [None, versao])[1]
     video = preparar_video(ctx)
+    # Um minuto de vídeo acaba em 9 s, pouco para uma medida estável.
+    voltas = 5
+    ctx.parametros["voltas"] = voltas
     r = {}
     for nome in ("h264", "hevc", "av1"):
         try:
             r[nome] = converter(
-                ctx, video, ["-hwaccel", "qsv", "-hwaccel_output_format", "qsv"],
+                ctx, video,
+                ["-hwaccel", "qsv", "-hwaccel_output_format", "qsv",
+                 "-stream_loop", voltas - 1],
                 f"{nome}_qsv", ["-preset", "medium", "-global_quality", 25],
             )
         except Falha as e:

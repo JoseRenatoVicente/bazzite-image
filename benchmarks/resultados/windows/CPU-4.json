@@ -1,0 +1,50 @@
+{
+  "teste": "CPU-4",
+  "sistema": "windows",
+  "unidade": "s",
+  "medido_em": "2026-12-30T01:16:18-0300",
+  "ferramenta": "Go",
+  "versao": "1.27.5",
+  "parametros": {
+    "projeto": "github.com/cli/cli/v2@v2.108.0",
+    "destino": "linux/amd64"
+  },
+  "condicoes_ignoradas": [],
+  "ambiente": {
+    "so": "windows",
+    "arquitetura": "AMD64",
+    "maquina_virtual": false,
+    "na_tomada": true,
+    "bateria_pct": 80,
+    "modo_energia": "desempenho",
+    "carga_fundo_pct": 7.0,
+    "minutos_ligado": 99,
+    "disco": {
+      "modelo": "2550 Micron 512GB",
+      "conexao": "nvme",
+      "criptografado": true
+    },
+    "sistema_versao": "Windows 24H2 26100.10251",
+    "modelo": "Latitude 5450",
+    "bios": "1.27.1",
+    "cpu": "Intel(R) Core(TM) Ultra 7 165U",
+    "driver_video": "Intel(R) Graphics 32.0.101.8991",
+    "integridade_memoria": true
+  },
+  "detalhes": {
+    "sha256_programa": "8fcd800ce3a2cbf0e684485eded6582f6d4c116a9e0b0a976472a8de956f1602"
+  },
+  "metricas": {
+    "tempo": {
+      "valores": [
+        62.525,
+        67.916,
+        66.059,
+        68.579,
+        67.973
+      ],
+      "mediana": 67.944,
+      "variacao_pct": 3.7
+    }
+  }
+}

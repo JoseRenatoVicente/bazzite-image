@@ -3,7 +3,8 @@
 Comparação de desempenho entre o Windows e várias distros Linux no mesmo notebook.
 **O Windows é sempre a base (100%)**, e cada distro é comparada com ele, nunca só com outra distro.
 
-A rodada 1 já tem scripts ([como rodar](#como-rodar-a-rodada-1)). Ainda não há resultados.
+A rodada 1 já tem scripts ([como rodar](#como-rodar-a-rodada-1)). A base do Windows está sendo medida em
+[`resultados/windows`](resultados/windows); ainda não há resultados de Linux.
 
 **Máquina:** Dell Latitude 5450, Core Ultra 7 165U, GPU integrada Intel `8086:7d45` e NPU `8086:7d1d`.
 
