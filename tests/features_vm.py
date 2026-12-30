@@ -47,6 +47,8 @@ def boot(name, pin, key, tpm="tpm", pin_limit=1, timeout=900):
         time.sleep(0.1)
     console, guest = WORK / "console.sock", None
     console.unlink(missing_ok=True)
+    # tpm-tis and not tpm-crb: on an AMD host, the kernel does not read random
+    # numbers from tpm-crb, and those reads are what breaks the TPM after resuming
     qemu = subprocess.Popen(
         ["qemu-system-x86_64", "-machine", "q35,accel=kvm", "-cpu", "host",
          "-smp", "4", "-m", "4G",
@@ -54,7 +56,7 @@ def boot(name, pin, key, tpm="tpm", pin_limit=1, timeout=900):
          "-drive", f"if=pflash,format=raw,file={WORK}/vars.fd",
          "-drive", f"if=virtio,format=raw,file={WORK}/disk.raw",
          "-chardev", f"socket,id=tpm,path={tpm_socket}",
-         "-tpmdev", "emulator,id=tpm0,chardev=tpm", "-device", "tpm-crb,tpmdev=tpm0",
+         "-tpmdev", "emulator,id=tpm0,chardev=tpm", "-device", "tpm-tis,tpmdev=tpm0",
          "-nic", "user,model=virtio-net-pci", "-device", "virtio-vga", "-display", "none",
          *credential("features-test.script", "stages.sh"),
          *credential("systemd.extra-unit.features-test.service", "stages.service"),

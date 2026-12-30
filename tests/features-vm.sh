@@ -112,8 +112,6 @@ enable)
     ;;
 hibernate)
     cat /proc/cmdline
-    # Runners differ: the kernel reads the TPM's generator on Intel but not on AMD
-    grep -m1 'model name' /proc/cpuinfo
     grep tpm /sys/class/misc/hw_random/rng_current && fail "the TPM is still a random number source"
     $tools/hibernation status
     swapon --show=NAME --noheadings | grep -x /var/swap/swapfile || fail "swap is not active"
