@@ -83,6 +83,7 @@ check grep -F ntp.br <(chronyc -N sources)
 check grep -E 'cloned-mac-address=stable' <(NetworkManager --print-config)
 # Touchpad default as KDE reads it, for a user without their own settings
 check is true runuser -u nobody -- env HOME=/nonexistent XDG_CONFIG_HOME=/nonexistent \
+    QT_QPA_PLATFORM=offscreen \
     kreadconfig6 --file kcminputrc --group Libinput --group Defaults --group Touchpad \
     --key NaturalScroll
 # Performance. intel_lpmd and the CPU boost need the real processor, so the VM can
