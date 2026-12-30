@@ -32,7 +32,7 @@ dnf5 config-manager setopt \
     terra.priority=1 terra-extras.priority=1 terra-mesa.priority=1 \
     terra.skip_if_unavailable=False terra-extras.skip_if_unavailable=False \
     terra-mesa.skip_if_unavailable=False \
-    terra.excludepkgs=t3code \
+    'terra.excludepkgs=t3code*' \
     "$copr:bazzite.priority=2" "$copr:packages.priority=98" \
     fedora-multimedia.enabled=1 fedora-multimedia.priority=4 \
     'fedora-multimedia.excludepkgs=mesa-*' \
